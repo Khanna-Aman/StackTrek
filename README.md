@@ -4,32 +4,30 @@
 
  **[Live Demo](https://stacktrek-app.netlify.app)** |  **[Documentation](docs/)** |  **[Quick Deploy Guide](docs/deployment_guide.md)**
 
-**Portfolio Project**: This platform demonstrates proficiency in modern web technologies, educational software design, and accessibility implementation. Built as a comprehensive project for Master's program applications, showcasing technical skills in React, TypeScript, D3.js, and educational technology development.
+**Portfolio Project**: This deployed platform demonstrates modern web development and educational-software design with React, TypeScript, D3.js, and Firebase.
 
 ## Project Overview
 
-**StackTrek** is an interactive learning platform that transforms traditional data structures education through modern web technologies. The project demonstrates advanced skills in frontend development, educational software design, and accessibility implementation.
+**StackTrek** is an interactive learning platform that transforms traditional data-structures education through modern web technologies.
 
 ### Key Objectives
 
 **Primary Goals:**
 1. Create engaging interactive visualizations for core computer science data structures
 2. Implement gamification elements to increase student motivation and retention
-3. Ensure full accessibility compliance for inclusive learning experiences
-4. Demonstrate proficiency in modern web development technologies and best practices
+3. Support responsive learning experiences across desktop, tablet, and mobile devices
+4. Demonstrate modern web-development and educational-software techniques
 
 **Technical Achievements:**
 - Interactive visualization framework using React and D3.js
-- Comprehensive accessibility implementation following WCAG 2.1 guidelines
-- Performance-optimized animations running at 60fps
 - Responsive design supporting desktop, tablet, and mobile devices
-- Clean, maintainable codebase with TypeScript and comprehensive testing
+- TypeScript implementation with linting and formatting tooling
 
 ## Features and Implementation Status
 
 ### Fully Implemented Data Structures
 
-**Core Data Structures (Production Ready):**
+**Core Data Structures:**
 - **Arrays**: Complete implementation with dynamic operations, sorting algorithms, and complexity analysis
 - **Linked Lists**: Fully functional singly and doubly linked lists with pointer visualization
 - **Stacks**: Complete LIFO operations with real-time push/pop animations and use case examples
@@ -63,19 +61,13 @@
 - Segment Trees and Fenwick Trees
 - Trie data structures
 
-### Accessibility Implementation
+### Accessibility Status
 
-**Comprehensive Accessibility Features:**
-- **WCAG 2.1 AA Compliance**: Full accessibility standard adherence with regular testing
-- **Screen Reader Support**: Complete ARIA labels and semantic markup throughout the application
-- **Keyboard Navigation**: Full keyboard-only operation capability for all interactive elements
-- **High Contrast Mode**: Enhanced visibility options for users with visual impairments
-- **Reduced Motion Support**: Respects user preferences for reduced motion and animations
-- **Responsive Design**: Optimized for screen readers and assistive technologies
+Accessibility work is in progress. The current application includes limited alternative text, focus styling, and reduced-motion handling; comprehensive keyboard and screen-reader support has not yet been implemented.
 
 ## 🚀 Live Demo & Deployment
 
-**Live Application**: [https://funny-salamander-639d5b.netlify.app](https://funny-salamander-639d5b.netlify.app)
+**Live Application**: [https://stacktrek-app.netlify.app](https://stacktrek-app.netlify.app)
 
 **Deployment Platform**: Netlify (Free tier with automatic deployments)
 - **Build Time**: ~2-3 minutes
@@ -150,7 +142,7 @@
 
 ### Development and Quality Tools
 - **ESLint** and **Prettier** for consistent code formatting and quality
-- **Jest** and **React Testing Library** for comprehensive testing
+- **Jest** and **React Testing Library** are configured; automated test coverage has not yet been added
 - **Storybook** for isolated component development and documentation
 
 ## Installation and Setup
