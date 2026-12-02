@@ -71,12 +71,18 @@ export const WorkbenchGrid = styled.div`
   gap: 1rem;
   align-items: start;
 
+  & > * {
+    min-width: 0;
+  }
+
   @media (max-width: 980px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
 export const Card = styled.section`
+  min-width: 0;
+  max-width: 100%;
   background-color: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.lg};
@@ -120,6 +126,7 @@ export const Input = styled.input`
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.82rem;
   min-width: 72px;
+  max-width: 100%;
 
   &:focus {
     outline: none;
@@ -134,6 +141,7 @@ export const Select = styled.select`
   background-color: ${({ theme }) => theme.colors.elevated};
   color: ${({ theme }) => theme.colors.text};
   font-size: 0.84rem;
+  max-width: 100%;
   cursor: pointer;
 
   &:focus {
@@ -145,6 +153,8 @@ export const Select = styled.select`
 export const MonoTag = styled.span<{ $tone?: 'accent' | 'emerald' | 'amber' | 'coral' }>`
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.72rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0.16rem 0.48rem;
   border-radius: 4px;
   border: 1px solid ${({ theme }) => theme.colors.border};

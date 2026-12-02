@@ -24,8 +24,12 @@ const Grid = styled.div`
   gap: 1rem;
   align-items: start;
 
+  & > * {
+    min-width: 0;
+  }
+
   @media (max-width: 980px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 

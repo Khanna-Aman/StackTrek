@@ -1,8 +1,8 @@
 {
   "name": "stacktrek",
   "private": true,
-  "version": "2.0.0",
-  "description": "Precision interactive workbench for data structures, algorithms, AI retrieval primitives, and empirical complexity benchmarks.",
+  "version": "2.2.0",
+  "description": "Visual observatory & precision workbench for 2D HNSW vector search, A* vs Dijkstra races, Top-K Min-Heap retrieval, interactive SVG data structures, and sandboxed JS challenges.",
   "type": "module",
   "scripts": {
     "dev": "vite",

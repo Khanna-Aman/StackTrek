@@ -29,3 +29,7 @@ if (typeof window !== 'undefined' && typeof window.localStorage?.clear !== 'func
   Object.defineProperty(window, 'localStorage', { value: mem, configurable: true });
   Object.defineProperty(globalThis, 'localStorage', { value: mem, configurable: true });
 }
+
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {};
+}

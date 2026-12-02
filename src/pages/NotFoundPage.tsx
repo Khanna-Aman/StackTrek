@@ -11,7 +11,7 @@ export const NotFoundPage: React.FC = () => {
       <Eyebrow>404 · Route Not Found</Eyebrow>
       <PageTitle>Module Outside Workbench</PageTitle>
       <p style={{ fontSize: '0.9rem', opacity: 0.8 }}>
-        The requested route does not exist in StackTrek v2.0. Use ⌘K or return to the workbench
+        The requested route does not exist in StackTrek v2.2. Use ⌘K or return to the workbench
         home.
       </p>
       <Button onClick={() => navigate('/')}>

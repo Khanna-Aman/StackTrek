@@ -67,4 +67,42 @@ describe('StackTrek v2 UI & Regression Checks', () => {
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(await screen.findByRole('dialog', { name: /Command palette/i })).toBeInTheDocument();
   });
+
+  it('isolates trace keyboard shortcuts strictly to the active Retrieval tab', async () => {
+    renderAt('/retrieval/hnsw');
+    expect(await screen.findByLabelText(/Interactive 2D HNSW vector graph/i)).toBeInTheDocument();
+
+    // Pressing ArrowRight on HNSW should advance only HNSW frame without advancing hidden tabs
+    const scrubBefore = screen.getByLabelText(/Trace step scrubber/i) as HTMLInputElement;
+    expect(scrubBefore.value).toBe('0');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect((screen.getByLabelText(/Trace step scrubber/i) as HTMLInputElement).value).toBe('1');
+
+    // Switching to Top-K tab must still start cleanly at step 0 (not advanced by hidden keydown)
+    fireEvent.click(screen.getByRole('tab', { name: /Top-K Min-Heap Tree/i }));
+    const topKScrub = (await screen.findByLabelText(/Trace step scrubber/i)) as HTMLInputElement;
+    expect(topKScrub.value).toBe('0');
+  });
+
+  it('renders interactive Graph edge and BFS controls with multi-step playback', async () => {
+    renderAt('/structures/graph');
+    expect(await screen.findByRole('button', { name: /Set Edge/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /BFS from A/i })).toBeInTheDocument();
+    const stepForwardBtn = screen.getByRole('button', { name: /Step forward/i });
+    expect(stepForwardBtn).not.toBeDisabled();
+  });
+
+  it('displays accurate 4-module AI Retrieval count on Progress page', async () => {
+    renderAt('/progress');
+    expect(await screen.findByText(/\/ 8 DS · .* \/ 4 AI/i)).toBeInTheDocument();
+  });
+
+  it('supports Tab key two-space indentation in Challenge code editor', async () => {
+    renderAt('/challenges/two-sum');
+    const editor = (await screen.findByLabelText(/Challenge code editor/i)) as HTMLTextAreaElement;
+    editor.focus();
+    editor.setSelectionRange(0, 0);
+    fireEvent.keyDown(editor, { key: 'Tab' });
+    expect(editor.value.startsWith('  ')).toBe(true);
+  });
 });

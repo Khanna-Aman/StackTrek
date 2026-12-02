@@ -20,29 +20,35 @@ const Bar = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.7rem 0.9rem;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
   background-color: ${({ theme }) => theme.colors.elevated};
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.md};
+  max-width: 100%;
+  min-width: 0;
 `;
 
 const ButtonGroup = styled.div`
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  flex-shrink: 0;
 `;
 
 const ScrubberWrap = styled.div`
-  flex: 1;
-  min-width: 140px;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
 `;
 
 const Scrubber = styled.input`
-  flex: 1;
+  flex: 1 1 60px;
+  min-width: 0;
+  width: 100%;
   accent-color: ${({ theme }) => theme.colors.accent};
   cursor: pointer;
 `;
@@ -51,7 +57,9 @@ const StepBadge = styled.span`
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.78rem;
   color: ${({ theme }) => theme.colors.textSecondary};
-  min-width: 68px;
+  min-width: 42px;
+  flex-shrink: 0;
+  white-space: nowrap;
   text-align: right;
 `;
 
@@ -59,6 +67,7 @@ const SpeedGroup = styled.div`
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  flex-shrink: 0;
 `;
 
 const SpeedButton = styled.button<{ $active: boolean }>`

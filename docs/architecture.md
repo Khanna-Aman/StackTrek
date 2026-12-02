@@ -1,4 +1,4 @@
-# StackTrek v2.0 Architecture
+# StackTrek v2.2 Architecture
 
 ## Overview
 

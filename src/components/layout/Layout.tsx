@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
+import { useLocation } from 'react-router-dom';
 import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
 import { Footer } from './Footer';
@@ -30,6 +31,19 @@ const Main = styled.main`
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  const groupKey = pathname.startsWith('/structures')
+    ? '/structures'
+    : pathname.startsWith('/retrieval')
+      ? '/retrieval'
+      : pathname.startsWith('/algorithms')
+        ? '/algorithms'
+        : pathname;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [groupKey]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

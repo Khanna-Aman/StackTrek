@@ -35,7 +35,7 @@ export const Footer: React.FC = () => (
   <FooterWrap>
     <Inner>
       <span>
-        StackTrek v2.0 · Zero-backend client-side workbench · Local persistence in{' '}
+        StackTrek v2.2 · Zero-backend client-side workbench · Local persistence in{' '}
         <code>localStorage</code>
       </span>
       <Links>

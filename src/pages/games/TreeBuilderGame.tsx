@@ -13,6 +13,8 @@ import {
 import { Button } from '@/components/common/Button';
 import { BSTNode, bstHeight, insertBSTImmediate } from '@/engine/structures';
 import { useProgress } from '@/state/ProgressContext';
+import { useTheme } from '@/state/ThemeContext';
+import { darkTheme, lightTheme } from '@/styles/theme';
 
 function makeQueue(): number[] {
   const pool = [15, 22, 28, 35, 41, 56, 63, 72, 84, 91];
@@ -90,6 +92,8 @@ function findExpectedPlacement(root: BSTNode, key: number): { parentVal: number;
 export const TreeBuilderGame: React.FC = () => {
   const navigate = useNavigate();
   const { recordGameResult } = useProgress();
+  const { mode } = useTheme();
+  const t = mode === 'dark' ? darkTheme : lightTheme;
 
   const [queue, setQueue] = useState<number[]>(() => makeQueue());
   const [root, setRoot] = useState<BSTNode>(() => ({ value: 50, left: null, right: null }));
@@ -188,7 +192,7 @@ export const TreeBuilderGame: React.FC = () => {
                     y1={n.py}
                     x2={n.x}
                     y2={n.y}
-                    stroke="#475569"
+                    stroke={t.colors.borderStrong}
                     strokeWidth="2"
                   />
                 )
@@ -205,7 +209,7 @@ export const TreeBuilderGame: React.FC = () => {
                     y1={s.py}
                     x2={s.x}
                     y2={s.y}
-                    stroke="#22D3EE"
+                    stroke={t.colors.accent}
                     strokeDasharray="4 4"
                     strokeWidth="1.5"
                     opacity="0.65"
@@ -214,8 +218,8 @@ export const TreeBuilderGame: React.FC = () => {
                     cx={s.x}
                     cy={s.y}
                     r="16"
-                    fill="rgba(34, 211, 238, 0.1)"
-                    stroke="#22D3EE"
+                    fill={t.colors.accentSoft}
+                    stroke={t.colors.accent}
                     strokeDasharray="3 3"
                     strokeWidth="1.5"
                   />
@@ -224,8 +228,9 @@ export const TreeBuilderGame: React.FC = () => {
                     y={s.y}
                     textAnchor="middle"
                     dy="0.35em"
-                    fill="#22D3EE"
+                    fill={t.colors.accent}
                     fontSize="10"
+                    fontWeight="700"
                     fontFamily="JetBrains Mono, monospace"
                   >
                     {s.side === 'left' ? 'L' : 'R'}
@@ -234,11 +239,11 @@ export const TreeBuilderGame: React.FC = () => {
               ))}
             {layout.nodes.map(n => (
               <g key={`n-${n.val}`} transform={`translate(${n.x},${n.y})`}>
-                <circle r="18" fill="#171E28" stroke="#10B981" strokeWidth="2" />
+                <circle r="18" fill={t.colors.surface} stroke={t.colors.emerald} strokeWidth="2" />
                 <text
                   textAnchor="middle"
                   dy="0.35em"
-                  fill="#E6EDF3"
+                  fill={t.colors.text}
                   fontFamily="JetBrains Mono, monospace"
                   fontSize="12"
                   fontWeight="700"
