@@ -34,7 +34,7 @@ const HeroGrid = styled.section`
   margin-bottom: 1.5rem;
 
   @media (max-width: 980px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -138,7 +138,7 @@ const TracksGrid = styled.section`
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   @media (max-width: 600px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 

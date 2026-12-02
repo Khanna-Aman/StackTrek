@@ -129,10 +129,13 @@ export const ProgressPage: React.FC = () => {
         <Card>
           <Eyebrow>Structures &amp; Retrieval Explored</Eyebrow>
           <strong style={{ fontSize: '1.5rem', fontFamily: 'JetBrains Mono, monospace' }}>
-            {progress.visitedStructures.length} / 8 DS · {progress.visitedRetrieval.length} / 3 AI
+            {progress.visitedStructures.length} / 8 DS · {progress.visitedRetrieval.length} / 4 AI
           </strong>
           <MonoTag $tone="accent">
-            Visited: {progress.visitedStructures.join(', ') || 'none yet'}
+            DS: {progress.visitedStructures.join(', ') || 'none yet'}
+          </MonoTag>
+          <MonoTag $tone="emerald">
+            AI: {progress.visitedRetrieval.join(', ') || 'none yet'}
           </MonoTag>
         </Card>
 

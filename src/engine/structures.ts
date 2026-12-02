@@ -1037,7 +1037,7 @@ export function traceHeapOp(
   return { frames, pseudocode, timeComplexity: 'O(log n)', spaceComplexity: 'O(1)' };
 }
 
-// 8. Graph Representation
+// 8. Graph Representation & Trace Operations
 export interface GraphEdge {
   from: string;
   to: string;
@@ -1048,6 +1048,20 @@ export interface GraphState {
   nodes: string[];
   edges: GraphEdge[];
   directed: boolean;
+}
+
+export type GraphOp =
+  | { type: 'bfs'; start: string }
+  | { type: 'upsertEdge'; from: string; to: string; weight: number }
+  | { type: 'removeEdge'; from: string; to: string }
+  | { type: 'toggleDirected' };
+
+function cloneGraph(g: GraphState): GraphState {
+  return {
+    nodes: [...g.nodes],
+    edges: g.edges.map(e => ({ ...e })),
+    directed: g.directed,
+  };
 }
 
 export function buildAdjacencyMatrix(graph: GraphState): number[][] {
@@ -1062,4 +1076,224 @@ export function buildAdjacencyMatrix(graph: GraphState): number[][] {
     if (!graph.directed) mat[v][u] = e.weight;
   }
   return mat;
+}
+
+export function traceGraphOp(initial: GraphState, op: GraphOp): StructureTrace<GraphState> {
+  const frames: TraceStep<GraphState>[] = [];
+  const idxOf = new Map(initial.nodes.map((node, i) => [node, i]));
+
+  if (op.type === 'toggleDirected') {
+    const pseudocode = [
+      'graph.directed = !graph.directed',
+      'for (u, v, w) in edges:',
+      '    matrix[u][v] = w',
+      '    if not directed: matrix[v][u] = w',
+    ];
+    frames.push({
+      state: cloneGraph(initial),
+      codeLine: 0,
+      explanation: `Switching graph symmetry from ${initial.directed ? 'directed' : 'undirected'} to ${!initial.directed ? 'directed' : 'undirected'}.`,
+      vars: { directed: String(!initial.directed), E: initial.edges.length },
+    });
+    const next: GraphState = { ...cloneGraph(initial), directed: !initial.directed };
+    frames.push({
+      state: next,
+      codeLine: next.directed ? 2 : 3,
+      explanation: next.directed
+        ? 'Directed mode active: matrix[u][v] stores one-way outgoing edges only.'
+        : 'Undirected mode active: matrix is mirrored symmetrically across diagonal.',
+      vars: { directed: String(next.directed), V: next.nodes.length, E: next.edges.length },
+    });
+    return {
+      frames,
+      pseudocode,
+      timeComplexity: 'O(V + E)',
+      spaceComplexity: 'O(V²)',
+    };
+  }
+
+  if (op.type === 'upsertEdge') {
+    const pseudocode = [
+      'if u == v: ignore self-loop',
+      'existing = find_edge(u, v)',
+      'if existing: existing.weight = w',
+      'else: edges.push({ from: u, to: v, weight: w })',
+      'update_matrix_and_adj_list()',
+    ];
+    const uIdx = idxOf.get(op.from);
+    const vIdx = idxOf.get(op.to);
+    const cleanWeight = Math.max(1, Math.min(99, Math.round(op.weight || 1)));
+    if (op.from === op.to || uIdx === undefined || vIdx === undefined) {
+      return {
+        frames: [
+          {
+            state: cloneGraph(initial),
+            activeIndices: uIdx !== undefined ? [uIdx] : [],
+            codeLine: 0,
+            explanation: 'Select two distinct vertices u ≠ v to add or update an edge.',
+            vars: { from: op.from, to: op.to },
+          },
+        ],
+        pseudocode,
+        timeComplexity: 'O(1) edge check',
+        spaceComplexity: 'O(V + E)',
+      };
+    }
+
+    frames.push({
+      state: cloneGraph(initial),
+      activeIndices: [uIdx, vIdx],
+      codeLine: 1,
+      explanation: `Inspect edge slot (${op.from}, ${op.to}) with weight ${cleanWeight}.`,
+      vars: { u: op.from, v: op.to, w: cleanWeight },
+    });
+
+    const next = cloneGraph(initial);
+    const matchIdx = next.edges.findIndex(e =>
+      next.directed
+        ? e.from === op.from && e.to === op.to
+        : (e.from === op.from && e.to === op.to) || (e.from === op.to && e.to === op.from)
+    );
+    const updated = matchIdx !== -1;
+    if (updated) {
+      next.edges[matchIdx] = { from: op.from, to: op.to, weight: cleanWeight };
+    } else {
+      next.edges.push({ from: op.from, to: op.to, weight: cleanWeight });
+    }
+
+    frames.push({
+      state: next,
+      highlightIndices: [uIdx, vIdx],
+      codeLine: updated ? 2 : 3,
+      explanation: updated
+        ? `Updated edge ${op.from} ${next.directed ? '→' : '↔'} ${op.to} weight to ${cleanWeight}.`
+        : `Inserted edge ${op.from} ${next.directed ? '→' : '↔'} ${op.to} (w=${cleanWeight}).`,
+      vars: { E: next.edges.length, w: cleanWeight },
+    });
+    return {
+      frames,
+      pseudocode,
+      timeComplexity: 'O(E) upsert / O(1) append',
+      spaceComplexity: 'O(V + E)',
+    };
+  }
+
+  if (op.type === 'removeEdge') {
+    const pseudocode = [
+      'idx = find_edge(u, v)',
+      'if idx == -1: return unchanged',
+      'edges.splice(idx, 1)',
+      'matrix[u][v] = 0',
+    ];
+    const uIdx = idxOf.get(op.from);
+    const vIdx = idxOf.get(op.to);
+    const next = cloneGraph(initial);
+    const prevLen = next.edges.length;
+    next.edges = next.edges.filter(e =>
+      next.directed
+        ? !(e.from === op.from && e.to === op.to)
+        : !((e.from === op.from && e.to === op.to) || (e.from === op.to && e.to === op.from))
+    );
+    const removed = next.edges.length < prevLen;
+    frames.push({
+      state: cloneGraph(initial),
+      activeIndices: uIdx !== undefined && vIdx !== undefined ? [uIdx, vIdx] : [],
+      codeLine: 0,
+      explanation: removed
+        ? `Locate edge (${op.from}, ${op.to}) for removal.`
+        : `No edge exists between ${op.from} and ${op.to}.`,
+      vars: { from: op.from, to: op.to },
+    });
+    frames.push({
+      state: next,
+      highlightIndices: removed && uIdx !== undefined && vIdx !== undefined ? [uIdx, vIdx] : [],
+      codeLine: removed ? 2 : 1,
+      explanation: removed
+        ? `Removed edge (${op.from}, ${op.to}). Graph now has |E|=${next.edges.length}.`
+        : `Graph unchanged (|E|=${next.edges.length}).`,
+      vars: { E: next.edges.length, removed: String(removed) },
+    });
+    return {
+      frames,
+      pseudocode,
+      timeComplexity: 'O(E)',
+      spaceComplexity: 'O(V + E)',
+    };
+  }
+
+  // BFS neighborhood traversal
+  const pseudocode = [
+    'queue = [start]; visited = {start}',
+    'while queue not empty:',
+    '    u = queue.shift()',
+    '    for (v, w) in adj[u]:',
+    '        if v not in visited: mark & enqueue(v)',
+  ];
+  const adj = new Map<string, string[]>();
+  for (const node of initial.nodes) adj.set(node, []);
+  for (const e of initial.edges) {
+    adj.get(e.from)?.push(e.to);
+    if (!initial.directed) adj.get(e.to)?.push(e.from);
+  }
+  for (const list of adj.values()) list.sort();
+
+  const startNode = idxOf.has(op.start) ? op.start : initial.nodes[0];
+  const visitedOrder: string[] = [];
+  const seen = new Set<string>([startNode]);
+  const queue: string[] = [startNode];
+
+  const toIndices = (names: string[]) =>
+    names.map(n => idxOf.get(n)).filter((idx): idx is number => idx !== undefined);
+
+  frames.push({
+    state: cloneGraph(initial),
+    activeIndices: toIndices([startNode]),
+    highlightIndices: [],
+    codeLine: 0,
+    explanation: `Initialize BFS queue with start vertex ${startNode}.`,
+    vars: { queue: startNode, visited: 1 },
+  });
+
+  while (queue.length > 0) {
+    const u = queue.shift()!;
+    visitedOrder.push(u);
+    const newlyDiscovered: string[] = [];
+    for (const v of adj.get(u) ?? []) {
+      if (!seen.has(v)) {
+        seen.add(v);
+        queue.push(v);
+        newlyDiscovered.push(v);
+      }
+    }
+    frames.push({
+      state: cloneGraph(initial),
+      activeIndices: toIndices([u]),
+      highlightIndices: toIndices(visitedOrder),
+      codeLine: newlyDiscovered.length > 0 ? 4 : 2,
+      explanation: newlyDiscovered.length
+        ? `Visit ${u} -> discovered [${newlyDiscovered.join(', ')}]. Order: ${visitedOrder.join(' → ')}`
+        : `Visit ${u} (all reachable neighbors seen). Order: ${visitedOrder.join(' → ')}`,
+      vars: {
+        current: u,
+        queue: queue.join(',') || 'empty',
+        order: visitedOrder.join('→'),
+      },
+    });
+  }
+
+  frames.push({
+    state: cloneGraph(initial),
+    activeIndices: [],
+    highlightIndices: toIndices(visitedOrder),
+    codeLine: 1,
+    explanation: `BFS complete from ${startNode}: visited ${visitedOrder.length}/${initial.nodes.length} vertices [${visitedOrder.join(' → ')}].`,
+    vars: { visited: visitedOrder.length, order: visitedOrder.join('→') },
+  });
+
+  return {
+    frames,
+    pseudocode,
+    timeComplexity: 'O(V + E)',
+    spaceComplexity: 'O(V)',
+  };
 }

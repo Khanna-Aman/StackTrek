@@ -38,8 +38,11 @@ import {
 } from '@/components/visuals/ClassicDSVisuals';
 import { useTracePlayback } from '@/hooks/useTracePlayback';
 import { useProgress } from '@/state/ProgressContext';
+import { useTheme } from '@/state/ThemeContext';
+import { darkTheme, lightTheme } from '@/styles/theme';
 import {
   BSTNode,
+  GraphOp,
   GraphState,
   HashTableState,
   HeapMode,
@@ -50,6 +53,7 @@ import {
   createHashTable,
   traceArrayOp,
   traceBSTOp,
+  traceGraphOp,
   traceHashOp,
   traceHeapOp,
   traceLinkedListOp,
@@ -203,6 +207,8 @@ export const DataStructuresPage: React.FC = () => {
   const { type } = useParams<{ type?: string }>();
   const navigate = useNavigate();
   const { markStructureVisited } = useProgress();
+  const { mode } = useTheme();
+  const t = mode === 'dark' ? darkTheme : lightTheme;
 
   const activeId: StructureId = STRUCTURES.some(s => s.id === type)
     ? (type as StructureId)
@@ -271,8 +277,8 @@ export const DataStructuresPage: React.FC = () => {
     traceHeapOp([8, 14, 19, 25, 32, 41], 'min', { type: 'insert', value: 5 })
   );
 
-  // Graph representation state
-  const [graph, setGraph] = useState<GraphState>({
+  // Graph representation state & trace
+  const initialGraph: GraphState = {
     nodes: ['A', 'B', 'C', 'D', 'E'],
     directed: false,
     edges: [
@@ -283,7 +289,14 @@ export const DataStructuresPage: React.FC = () => {
       { from: 'C', to: 'E', weight: 6 },
       { from: 'D', to: 'E', weight: 3 },
     ],
-  });
+  };
+  const [graphState, setGraphState] = useState<GraphState>(initialGraph);
+  const [graphTrace, setGraphTrace] = useState<StructureTrace<GraphState>>(() =>
+    traceGraphOp(initialGraph, { type: 'bfs', start: 'A' })
+  );
+  const [edgeFrom, setEdgeFrom] = useState('A');
+  const [edgeTo, setEdgeTo] = useState('D');
+  const [edgeWeight, setEdgeWeight] = useState(7);
 
   const activeTrace: StructureTrace<unknown> = useMemo(() => {
     switch (activeId) {
@@ -302,28 +315,18 @@ export const DataStructuresPage: React.FC = () => {
       case 'heap':
         return heapTrace as StructureTrace<unknown>;
       case 'graph':
-        return {
-          frames: [
-            {
-              state: graph,
-              codeLine: 0,
-              explanation: `Graph holds |V|=${graph.nodes.length} vertices and |E|=${graph.edges.length} edges (${graph.directed ? 'directed' : 'undirected'}).`,
-              vars: { V: graph.nodes.length, E: graph.edges.length },
-            },
-          ],
-          pseudocode: [
-            'adj[u].push({ to: v, weight })',
-            'matrix[u][v] = weight',
-            'toggle directed updates symmetry',
-          ],
-          timeComplexity: 'O(1) edge append',
-          spaceComplexity: 'O(V + E) list / O(V²) matrix',
-        };
+        return graphTrace as StructureTrace<unknown>;
     }
-  }, [activeId, arrayTrace, listTrace, stackTrace, queueTrace, bstTrace, hashTrace, heapTrace, graph]);
+  }, [activeId, arrayTrace, listTrace, stackTrace, queueTrace, bstTrace, hashTrace, heapTrace, graphTrace]);
 
   const playback = useTracePlayback(activeTrace.frames, 600);
   const frame = playback.currentFrame;
+
+  const runGraph = (op: GraphOp) => {
+    const tr = traceGraphOp(graphState, op);
+    setGraphTrace(tr);
+    setGraphState(tr.frames[tr.frames.length - 1].state);
+  };
 
   // Operation runners that both compute trace and commit final state
   const runArray = (op: Parameters<typeof traceArrayOp>[1]) => {
@@ -434,6 +437,8 @@ export const DataStructuresPage: React.FC = () => {
       );
     }
 
+    const saturatedLabelFill = t.mode === 'light' ? '#FFFFFF' : '#071318';
+
     if (activeId === 'binary-tree') {
       const nodes = layoutBST(frame.state as BSTNode | null);
       return (
@@ -448,7 +453,7 @@ export const DataStructuresPage: React.FC = () => {
                   y1={n.py}
                   x2={n.x}
                   y2={n.y}
-                  stroke="#475569"
+                  stroke={t.colors.borderStrong}
                   strokeWidth="2"
                 />
               )
@@ -460,14 +465,14 @@ export const DataStructuresPage: React.FC = () => {
               <g key={`node-${n.value}`} transform={`translate(${n.x},${n.y})`}>
                 <circle
                   r="19"
-                  fill={isHL ? '#10B981' : isAct ? '#F59E0B' : '#171E28'}
-                  stroke={isHL ? '#10B981' : isAct ? '#F59E0B' : '#22D3EE'}
+                  fill={isHL ? t.colors.emerald : isAct ? t.colors.amber : t.colors.surface}
+                  stroke={isHL ? t.colors.emerald : isAct ? t.colors.amber : t.colors.accent}
                   strokeWidth="2"
                 />
                 <text
                   textAnchor="middle"
                   dy="0.35em"
-                  fill={isHL || isAct ? '#071318' : '#E6EDF3'}
+                  fill={isHL || isAct ? saturatedLabelFill : t.colors.text}
                   fontFamily="JetBrains Mono, monospace"
                   fontSize="12"
                   fontWeight="700"
@@ -508,7 +513,7 @@ export const DataStructuresPage: React.FC = () => {
                     y1={n.py}
                     x2={n.x}
                     y2={n.y}
-                    stroke="#475569"
+                    stroke={t.colors.borderStrong}
                     strokeWidth="2"
                   />
                 )
@@ -520,14 +525,14 @@ export const DataStructuresPage: React.FC = () => {
                 <g key={`h-${i}`} transform={`translate(${n.x},${n.y})`}>
                   <circle
                     r="18"
-                    fill={isHL ? '#10B981' : isAct ? '#F59E0B' : '#171E28'}
-                    stroke={isHL ? '#10B981' : isAct ? '#F59E0B' : '#22D3EE'}
+                    fill={isHL ? t.colors.emerald : isAct ? t.colors.amber : t.colors.surface}
+                    stroke={isHL ? t.colors.emerald : isAct ? t.colors.amber : t.colors.accent}
                     strokeWidth="2"
                   />
                   <text
                     textAnchor="middle"
                     dy="0.35em"
-                    fill={isHL || isAct ? '#071318' : '#E6EDF3'}
+                    fill={isHL || isAct ? saturatedLabelFill : t.colors.text}
                     fontFamily="JetBrains Mono, monospace"
                     fontSize="12"
                     fontWeight="700"
@@ -550,10 +555,11 @@ export const DataStructuresPage: React.FC = () => {
     }
 
     // Graph
-    const mat = buildAdjacencyMatrix(graph);
+    const gState = frame.state as GraphState;
+    const mat = buildAdjacencyMatrix(gState);
     const coords: Record<string, { x: number; y: number }> = {};
-    graph.nodes.forEach((n, idx) => {
-      const angle = (idx / graph.nodes.length) * Math.PI * 2 - Math.PI / 2;
+    gState.nodes.forEach((n, idx) => {
+      const angle = (idx / gState.nodes.length) * Math.PI * 2 - Math.PI / 2;
       coords[n] = { x: 180 + Math.cos(angle) * 85, y: 115 + Math.sin(angle) * 80 };
     });
 
@@ -566,19 +572,52 @@ export const DataStructuresPage: React.FC = () => {
           alignItems: 'center',
         }}
       >
-        <svg viewBox="0 0 360 230" style={{ width: '100%', maxHeight: '220px' }}>
-          {graph.edges.map((e, i) => {
+        <svg viewBox="0 0 360 230" style={{ width: '100%', maxHeight: '220px' }} role="img" aria-label="Weighted graph topology">
+          <defs>
+            <marker
+              id="graph-arrow"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill={t.colors.accent} />
+            </marker>
+          </defs>
+          {gState.edges.map((e, i) => {
             const p1 = coords[e.from];
             const p2 = coords[e.to];
             if (!p1 || !p2) return null;
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const rOffset = 20;
+            const x1 = p1.x + (dx / dist) * (gState.directed ? rOffset : 0);
+            const y1 = p1.y + (dy / dist) * (gState.directed ? rOffset : 0);
+            const x2 = p2.x - (dx / dist) * (gState.directed ? rOffset : 0);
+            const y2 = p2.y - (dy / dist) * (gState.directed ? rOffset : 0);
+            const midX = (p1.x + p2.x) / 2;
+            const midY = (p1.y + p2.y) / 2;
             return (
-              <g key={i}>
-                <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="#475569" strokeWidth="2" />
+              <g key={`${e.from}-${e.to}-${i}`}>
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={gState.directed ? t.colors.accent : t.colors.borderStrong}
+                  strokeWidth="2"
+                  markerEnd={gState.directed ? 'url(#graph-arrow)' : undefined}
+                />
+                <circle cx={midX} cy={midY - 6} r="9" fill={t.colors.bg} />
                 <text
-                  x={(p1.x + p2.x) / 2}
-                  y={(p1.y + p2.y) / 2 - 4}
-                  fill="#F59E0B"
-                  fontSize="11"
+                  x={midX}
+                  y={midY - 3}
+                  fill={t.colors.amber}
+                  fontSize="10.5"
+                  fontWeight="700"
                   fontFamily="JetBrains Mono, monospace"
                   textAnchor="middle"
                 >
@@ -587,37 +626,53 @@ export const DataStructuresPage: React.FC = () => {
               </g>
             );
           })}
-          {graph.nodes.map(n => (
-            <g key={n} transform={`translate(${coords[n].x},${coords[n].y})`}>
-              <circle r="18" fill="#171E28" stroke="#22D3EE" strokeWidth="2" />
-              <text
-                textAnchor="middle"
-                dy="0.35em"
-                fill="#E6EDF3"
-                fontFamily="JetBrains Mono, monospace"
-                fontWeight="700"
-              >
-                {n}
-              </text>
-            </g>
-          ))}
+          {gState.nodes.map((n, idx) => {
+            const isAct = frame.activeIndices?.includes(idx);
+            const isHL = frame.highlightIndices?.includes(idx);
+            return (
+              <g key={n} transform={`translate(${coords[n].x},${coords[n].y})`}>
+                <circle
+                  r="18"
+                  fill={isAct ? t.colors.amber : isHL ? t.colors.emerald : t.colors.surface}
+                  stroke={isAct ? t.colors.amber : isHL ? t.colors.emerald : t.colors.accent}
+                  strokeWidth="2"
+                />
+                <text
+                  textAnchor="middle"
+                  dy="0.35em"
+                  fill={isAct || isHL ? saturatedLabelFill : t.colors.text}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontWeight="700"
+                >
+                  {n}
+                </text>
+              </g>
+            );
+          })}
         </svg>
 
         <MatrixTable>
           <thead>
             <tr>
               <th>×</th>
-              {graph.nodes.map(n => (
+              {gState.nodes.map(n => (
                 <th key={n}>{n}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {graph.nodes.map((n, r) => (
+            {gState.nodes.map((n, r) => (
               <tr key={n}>
                 <th>{n}</th>
                 {mat[r].map((w, c) => (
-                  <td key={c} style={{ opacity: w === 0 ? 0.35 : 1 }}>
+                  <td
+                    key={c}
+                    style={{
+                      opacity: w === 0 ? 0.35 : 1,
+                      color: w > 0 ? t.colors.accent : undefined,
+                      fontWeight: w > 0 ? 700 : 400,
+                    }}
+                  >
                     {w}
                   </td>
                 ))}
@@ -660,13 +715,15 @@ export const DataStructuresPage: React.FC = () => {
       <WorkbenchGrid>
         <Card>
           <ControlsRow>
-            <Input
-              type="number"
-              value={inputValue}
-              onChange={e => setInputValue(Number(e.target.value) || 0)}
-              style={{ width: '82px' }}
-              aria-label="Operation value"
-            />
+            {activeId !== 'graph' && (
+              <Input
+                type="number"
+                value={inputValue}
+                onChange={e => setInputValue(Number(e.target.value) || 0)}
+                style={{ width: '82px' }}
+                aria-label="Operation value"
+              />
+            )}
             {activeId === 'array' && (
               <>
                 <Input
@@ -819,13 +876,66 @@ export const DataStructuresPage: React.FC = () => {
             )}
 
             {activeId === 'graph' && (
-              <Button
-                $size="sm"
-                $variant="secondary"
-                onClick={() => setGraph(g => ({ ...g, directed: !g.directed }))}
-              >
-                Mode: {graph.directed ? 'Directed' : 'Undirected'}
-              </Button>
+              <>
+                <Select
+                  aria-label="Graph edge from vertex"
+                  value={edgeFrom}
+                  onChange={e => setEdgeFrom(e.target.value)}
+                >
+                  {graphState.nodes.map(n => (
+                    <option key={n} value={n}>
+                      From {n}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Graph edge to vertex"
+                  value={edgeTo}
+                  onChange={e => setEdgeTo(e.target.value)}
+                >
+                  {graphState.nodes.map(n => (
+                    <option key={n} value={n}>
+                      To {n}
+                    </option>
+                  ))}
+                </Select>
+                <Input
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={edgeWeight}
+                  onChange={e => setEdgeWeight(Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
+                  style={{ width: '68px' }}
+                  aria-label="Edge weight"
+                />
+                <Button
+                  $size="sm"
+                  onClick={() => runGraph({ type: 'upsertEdge', from: edgeFrom, to: edgeTo, weight: edgeWeight })}
+                >
+                  Set Edge
+                </Button>
+                <Button
+                  $size="sm"
+                  $variant="secondary"
+                  onClick={() => runGraph({ type: 'removeEdge', from: edgeFrom, to: edgeTo })}
+                >
+                  Remove Edge
+                </Button>
+                <Button
+                  $size="sm"
+                  $variant="outline"
+                  onClick={() => runGraph({ type: 'bfs', start: edgeFrom })}
+                >
+                  BFS from {edgeFrom}
+                </Button>
+                <Button
+                  $size="sm"
+                  $variant="ghost"
+                  onClick={() => runGraph({ type: 'toggleDirected' })}
+                >
+                  Mode: {graphState.directed ? 'Directed' : 'Undirected'}
+                </Button>
+              </>
             )}
           </ControlsRow>
 

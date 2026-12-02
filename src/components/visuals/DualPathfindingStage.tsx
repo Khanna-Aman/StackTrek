@@ -20,7 +20,7 @@ const Split = styled.div`
   gap: 0.85rem;
 
   @media (max-width: 780px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -59,9 +59,11 @@ const Cell = styled.button<{
   font-size: 0.62rem;
   font-weight: 700;
   cursor: pointer;
-  color: ${({ $role }) =>
+  color: ${({ $role, theme }) =>
     $role === 'start' || $role === 'goal' || $role === 'path' || $role === 'current'
-      ? '#071318'
+      ? theme.mode === 'light'
+        ? '#FFFFFF'
+        : '#071318'
       : 'inherit'};
   background-color: ${({ $role, theme }) => {
     switch ($role) {

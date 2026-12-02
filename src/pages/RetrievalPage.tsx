@@ -58,6 +58,15 @@ const ResultTable = styled.table`
   }
 `;
 
+const PrefixHighlight = styled.strong`
+  color: ${({ theme }) => theme.colors.accent};
+`;
+
+const ScoreHighlight = styled.td`
+  color: ${({ theme }) => theme.colors.emerald};
+  font-weight: 700;
+`;
+
 const DEFAULT_CANDIDATES: ScoredCandidate[] = [
   { id: 'c1', label: 'item_01', score: 0.42 },
   { id: 'c2', label: 'item_02', score: 0.88 },
@@ -137,19 +146,19 @@ export const RetrievalPage: React.FC = () => {
     () => traceHNSWSearch(hnswGraph, hnswQuery, hnswK, efSearch),
     [hnswGraph, hnswQuery, hnswK, efSearch]
   );
-  const hnswPlay = useTracePlayback(hnswTrace.frames, 650);
+  const hnswPlay = useTracePlayback(hnswTrace.frames, 650, activeTab === 'hnsw');
 
   // Top-K State
   const [candidates, setCandidates] = useState<ScoredCandidate[]>(DEFAULT_CANDIDATES);
   const [kValue, setKValue] = useState(3);
   const topKTrace = useMemo(() => traceTopKMinHeap(candidates, kValue), [candidates, kValue]);
-  const topKPlayback = useTracePlayback(topKTrace.frames, 650);
+  const topKPlayback = useTracePlayback(topKTrace.frames, 650, activeTab === 'top-k');
 
   // Trie State
   const [prefix, setPrefix] = useState('se');
   const trieTrace = useMemo(() => traceTrieAutocomplete(DEFAULT_CORPUS, prefix, 6), [prefix]);
   const trieGraph = useMemo(() => buildTrieVisualGraph(DEFAULT_CORPUS, prefix), [prefix]);
-  const triePlayback = useTracePlayback(trieTrace.frames, 550);
+  const triePlayback = useTracePlayback(trieTrace.frames, 550, activeTab === 'trie');
 
   // Inverted Index State
   const [searchQuery, setSearchQuery] = useState('bm25 min heap retrieval');
@@ -274,7 +283,10 @@ export const RetrievalPage: React.FC = () => {
               frame={hnswPlay.currentFrame}
               query={hnswQuery}
               visibleLayer={visibleLayer}
-              onQueryMove={setHnswQuery}
+              onQueryMove={pt => {
+                setHnswQuery(pt);
+                hnswPlay.triggerAutoPlay();
+              }}
             />
 
             <PlaybackControls
@@ -444,9 +456,9 @@ export const RetrievalPage: React.FC = () => {
                     <tr key={term.term}>
                       <td>#{idx + 1}</td>
                       <td>
-                        <strong style={{ color: '#22D3EE' }}>
+                        <PrefixHighlight>
                           {term.term.slice(0, triePlayback.currentFrame.prefixWalked.length)}
-                        </strong>
+                        </PrefixHighlight>
                         {term.term.slice(triePlayback.currentFrame.prefixWalked.length)}
                       </td>
                       <td>{term.weight}</td>
@@ -562,9 +574,7 @@ export const RetrievalPage: React.FC = () => {
                           <div style={{ fontSize: '0.72rem', opacity: 0.72 }}>{res.docId}</div>
                         </td>
                         <td>{res.matchedTerms.join(', ')}</td>
-                        <td style={{ color: '#10B981', fontWeight: 700 }}>
-                          {res.score.toFixed(4)}
-                        </td>
+                        <ScoreHighlight>{res.score.toFixed(4)}</ScoreHighlight>
                       </tr>
                     ))
                   )}

@@ -129,6 +129,9 @@ export const LinkedListSvgCanvas: React.FC<{
 }> = ({ values, doubly, activeIndices = [], highlightIndices = [] }) => {
   const { mode } = useTheme();
   const t = mode === 'dark' ? darkTheme : lightTheme;
+  const uid = React.useId().replace(/:/g, '');
+  const fwdMarkerId = `ll-fwd-${uid}`;
+  const revMarkerId = `ll-rev-${uid}`;
   const nodeW = 74;
   const gap = 36;
   const totalW = Math.max(380, values.length * (nodeW + gap) + 70);
@@ -142,7 +145,7 @@ export const LinkedListSvgCanvas: React.FC<{
     >
       <defs>
         <marker
-          id="ll-arrow"
+          id={fwdMarkerId}
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
@@ -151,6 +154,17 @@ export const LinkedListSvgCanvas: React.FC<{
           orient="auto-start-reverse"
         >
           <path d="M 0 1 L 10 5 L 0 9 z" fill={t.colors.accent} />
+        </marker>
+        <marker
+          id={revMarkerId}
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 1 L 10 5 L 0 9 z" fill={t.colors.amber} />
         </marker>
       </defs>
 
@@ -235,7 +249,7 @@ export const LinkedListSvgCanvas: React.FC<{
                     fill="none"
                     stroke={t.colors.accent}
                     strokeWidth={1.6}
-                    markerEnd="url(#ll-arrow)"
+                    markerEnd={`url(#${fwdMarkerId})`}
                   />
                   {doubly && (
                     <path
@@ -243,7 +257,7 @@ export const LinkedListSvgCanvas: React.FC<{
                       fill="none"
                       stroke={t.colors.amber}
                       strokeWidth={1.4}
-                      markerEnd="url(#ll-arrow)"
+                      markerEnd={`url(#${revMarkerId})`}
                     />
                   )}
                 </>
@@ -275,12 +289,14 @@ export const HashFunnelCanvas: React.FC<{
   const { mode } = useTheme();
   const t = mode === 'dark' ? darkTheme : lightTheme;
   const h = Math.max(220, table.capacity * 32 + 24);
+  const maxChain = Math.max(1, ...table.buckets.map(b => b.filter(x => x !== null).length));
+  const svgW = Math.max(520, 286 + maxChain * 54);
   const targetBucket =
     lastKey !== undefined ? ((lastKey % table.capacity) + table.capacity) % table.capacity : 0;
 
   return (
     <svg
-      viewBox={`0 0 520 ${h}`}
+      viewBox={`0 0 ${svgW} ${h}`}
       style={{ width: '100%', height: 'auto' }}
       role="img"
       aria-label="Hash Table funnel and buckets"

@@ -5,6 +5,7 @@ import {
   createHashTable,
   traceArrayOp,
   traceBSTOp,
+  traceGraphOp,
   traceHashOp,
   traceHeapOp,
   traceLinkedListOp,
@@ -121,5 +122,31 @@ describe('Data Structure Deterministic Engines', () => {
     });
     expect(matDir[0][2]).toBe(5);
     expect(matDir[2][0]).toBe(0);
+  });
+
+  it('traces Graph BFS traversal, edge upsert/removal, and directed toggle', () => {
+    const base = {
+      nodes: ['A', 'B', 'C', 'D'],
+      edges: [
+        { from: 'A', to: 'B', weight: 4 },
+        { from: 'B', to: 'C', weight: 2 },
+      ],
+      directed: false,
+    };
+
+    const bfs = traceGraphOp(base, { type: 'bfs', start: 'A' });
+    expect(bfs.frames.length).toBeGreaterThanOrEqual(4);
+    expect(bfs.frames[bfs.frames.length - 1].vars?.order).toBe('A→B→C');
+
+    const upsert = traceGraphOp(base, { type: 'upsertEdge', from: 'A', to: 'D', weight: 9 });
+    const afterUpsert = upsert.frames[upsert.frames.length - 1].state;
+    expect(afterUpsert.edges).toContainEqual({ from: 'A', to: 'D', weight: 9 });
+
+    const toggle = traceGraphOp(afterUpsert, { type: 'toggleDirected' });
+    const afterToggle = toggle.frames[toggle.frames.length - 1].state;
+    expect(afterToggle.directed).toBe(true);
+
+    const remove = traceGraphOp(afterToggle, { type: 'removeEdge', from: 'A', to: 'D' });
+    expect(remove.frames[remove.frames.length - 1].state.edges.length).toBe(2);
   });
 });

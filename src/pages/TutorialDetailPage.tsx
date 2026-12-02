@@ -34,6 +34,14 @@ const OptionBtn = styled.button<{ $state: 'idle' | 'correct' | 'wrong' }>`
   font-size: 0.88rem;
 `;
 
+const TakeawayBox = styled.div`
+  padding: 0.7rem 0.9rem;
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.accent};
+  background-color: ${({ theme }) => theme.colors.accentSoft};
+  font-size: 0.86rem;
+`;
+
 export const TutorialDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -113,17 +121,9 @@ export const TutorialDetailPage: React.FC = () => {
         <h2 style={{ fontSize: '1.15rem' }}>{step.title}</h2>
         <p style={{ fontSize: '0.94rem', lineHeight: 1.65 }}>{step.concept}</p>
 
-        <div
-          style={{
-            padding: '0.7rem 0.9rem',
-            borderRadius: '8px',
-            border: '1px solid rgba(34, 211, 238, 0.35)',
-            background: 'rgba(34, 211, 238, 0.08)',
-            fontSize: '0.86rem',
-          }}
-        >
+        <TakeawayBox>
           <strong>Key Takeaway:</strong> {step.keyTakeaway}
-        </div>
+        </TakeawayBox>
 
         <CodeBlock code={step.codeSnippet} language="TypeScript / Pseudocode" />
 

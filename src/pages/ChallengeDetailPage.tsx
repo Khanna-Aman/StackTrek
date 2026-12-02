@@ -51,6 +51,14 @@ const CaseBox = styled.div<{ $passed: boolean }>`
   gap: 0.2rem;
 `;
 
+const HintBox = styled.div`
+  padding: 0.65rem 0.85rem;
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.amber};
+  background-color: ${({ theme }) => theme.colors.amberSoft};
+  font-size: 0.84rem;
+`;
+
 export const ChallengeDetailPage: React.FC = () => {
   const { challengeId } = useParams<{ challengeId: string }>();
   const navigate = useNavigate();
@@ -90,6 +98,26 @@ export const ChallengeDetailPage: React.FC = () => {
     setRunning(false);
     if (res.allPassed) {
       recordChallengeSolved(spec.id, res.runtimeMs, spec.xpReward);
+    }
+  };
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const target = e.currentTarget;
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      const next = `${code.slice(0, start)}  ${code.slice(end)}`;
+      setCode(next);
+      window.requestAnimationFrame(() => {
+        target.selectionStart = start + 2;
+        target.selectionEnd = start + 2;
+      });
+    } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      if (!running && code.trim()) {
+        void handleRun();
+      }
     }
   };
 
@@ -145,11 +173,12 @@ export const ChallengeDetailPage: React.FC = () => {
           <Editor
             value={code}
             onChange={e => setCode(e.target.value)}
+            onKeyDown={handleEditorKeyDown}
             spellCheck={false}
             aria-label="Challenge code editor"
           />
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
             <Button onClick={handleRun} disabled={running || !code.trim()}>
               <Play size={14} />
               {running ? 'Running in Worker...' : 'Run Tests in Sandbox'}
@@ -158,21 +187,10 @@ export const ChallengeDetailPage: React.FC = () => {
               <Lightbulb size={14} />
               {showHint ? 'Hide Hint' : 'Show Hint'}
             </Button>
+            <MonoTag>Tab indent · ⌘↵ run</MonoTag>
           </div>
 
-          {showHint && (
-            <div
-              style={{
-                padding: '0.65rem 0.85rem',
-                borderRadius: '6px',
-                border: '1px solid rgba(245,158,11,0.4)',
-                background: 'rgba(245,158,11,0.1)',
-                fontSize: '0.84rem',
-              }}
-            >
-              {spec.hints.join(' ')}
-            </div>
-          )}
+          {showHint && <HintBox>{spec.hints.join(' ')}</HintBox>}
         </Card>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

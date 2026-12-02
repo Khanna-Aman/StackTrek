@@ -62,7 +62,8 @@ const Bar = styled.div<{ $heightPct: number; $tone: 'default' | 'compare' | 'swa
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.68rem;
   font-weight: 700;
-  color: #071318;
+  color: ${({ $tone, theme }) =>
+    theme.mode === 'light' || $tone === 'swap' ? '#FFFFFF' : '#071318'};
   background-color: ${({ $tone, theme }) => {
     switch ($tone) {
       case 'compare':
@@ -118,6 +119,12 @@ const GridBoard = styled.div<{ $cols: number }>`
   grid-template-columns: repeat(${({ $cols }) => $cols}, 28px);
   gap: 3px;
   justify-content: center;
+  max-width: 100%;
+
+  @media (max-width: 480px) {
+    width: 100%;
+    grid-template-columns: repeat(${({ $cols }) => $cols}, minmax(20px, 1fr));
+  }
 `;
 
 const GridCellBtn = styled.button<{
@@ -125,15 +132,23 @@ const GridCellBtn = styled.button<{
 }>`
   width: 28px;
   height: 28px;
+
+  @media (max-width: 480px) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
   border-radius: 4px;
   border: 1px solid ${({ theme }) => theme.colors.border};
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.65rem;
   font-weight: 700;
   cursor: pointer;
-  color: ${({ $role }) =>
+  color: ${({ $role, theme }) =>
     $role === 'start' || $role === 'goal' || $role === 'path' || $role === 'current'
-      ? '#071318'
+      ? theme.mode === 'light'
+        ? '#FFFFFF'
+        : '#071318'
       : 'inherit'};
   background-color: ${({ $role, theme }) => {
     switch ($role) {
@@ -176,6 +191,22 @@ const DPTable = styled.table`
   }
 `;
 
+const DPCell = styled.td<{ $tone: 'active' | 'highlight' | 'source' | 'none' }>`
+  background-color: ${({ $tone, theme }) => {
+    switch ($tone) {
+      case 'active':
+        return theme.colors.amberSoft;
+      case 'highlight':
+        return theme.colors.emeraldSoft;
+      case 'source':
+        return theme.colors.accentSoft;
+      default:
+        return 'transparent';
+    }
+  }};
+  font-weight: ${({ $tone }) => ($tone === 'active' || $tone === 'highlight' ? 700 : 400)};
+`;
+
 const DEFAULT_SORT_INPUT = [48, 19, 73, 31, 92, 14, 65, 27, 84, 53, 11, 39];
 const GRID_ROWS = 8;
 const GRID_COLS = 12;
@@ -195,7 +226,7 @@ export const AlgorithmsPage: React.FC = () => {
   const [sortAlgo, setSortAlgo] = useState<SortAlgorithmId>('quick');
   const [sortInput, setSortInput] = useState<number[]>(DEFAULT_SORT_INPUT);
   const sortTrace = useMemo(() => traceSort(sortInput, sortAlgo), [sortInput, sortAlgo]);
-  const sortPlay = useTracePlayback(sortTrace.frames, 360);
+  const sortPlay = useTracePlayback(sortTrace.frames, 360, activeTab === 'sorting');
 
   // Searching
   const [searchAlgo, setSearchAlgo] = useState<SearchAlgorithmId>('binary');
@@ -204,7 +235,7 @@ export const AlgorithmsPage: React.FC = () => {
     () => traceSearch([11, 14, 19, 27, 31, 39, 48, 53, 65, 73, 84, 92], searchTarget, searchAlgo),
     [searchTarget, searchAlgo]
   );
-  const searchPlay = useTracePlayback(searchTrace.frames, 600);
+  const searchPlay = useTracePlayback(searchTrace.frames, 600, activeTab === 'searching');
 
   // Graph grid
   const [gridMode, setGridMode] = useState<'race' | GridAlgoId>('race');
@@ -226,8 +257,16 @@ export const AlgorithmsPage: React.FC = () => {
     const len = Math.max(dualRace.dijkstra.frames.length, dualRace.astar.frames.length);
     return Array.from({ length: len }, (_, i) => i);
   }, [dualRace.dijkstra.frames.length, dualRace.astar.frames.length]);
-  const gridPlay = useTracePlayback(gridTrace.frames, 120);
-  const racePlay = useTracePlayback(raceFrames, 120);
+  const gridPlay = useTracePlayback(
+    gridTrace.frames,
+    120,
+    activeTab === 'graph' && gridMode !== 'race'
+  );
+  const racePlay = useTracePlayback(
+    raceFrames,
+    120,
+    activeTab === 'graph' && gridMode === 'race'
+  );
 
   // Dynamic programming
   const [dpAlgo, setDpAlgo] = useState<DPAlgoId>('knapsack');
@@ -253,7 +292,7 @@ export const AlgorithmsPage: React.FC = () => {
         );
     }
   }, [dpAlgo, fibN, lcsA, lcsB]);
-  const dpPlay = useTracePlayback(dpTrace.frames, 340);
+  const dpPlay = useTracePlayback(dpTrace.frames, 340, activeTab === 'dynamic');
 
   const shuffleSort = () => {
     const next = Array.from({ length: 12 }, () => Math.floor(10 + Math.random() * 88));
@@ -315,7 +354,7 @@ export const AlgorithmsPage: React.FC = () => {
           onClick={() => navigate('/algorithms/graph')}
         >
           <GitBranch size={15} />
-          Graph &amp; A* Grid (4)
+          Graph &amp; Split Race (5)
         </TabBtn>
         <TabBtn
           type="button"
@@ -704,22 +743,17 @@ export const AlgorithmsPage: React.FC = () => {
                         const isActive = f.activeCell?.[0] === r && f.activeCell?.[1] === c;
                         const isSource = f.sourceCells.some(([sr, sc]) => sr === r && sc === c);
                         const isHL = f.highlightCells.some(([hr, hc]) => hr === r && hc === c);
+                        const tone = isActive
+                          ? 'active'
+                          : isHL
+                            ? 'highlight'
+                            : isSource
+                              ? 'source'
+                              : 'none';
                         return (
-                          <td
-                            key={c}
-                            style={{
-                              backgroundColor: isActive
-                                ? 'rgba(245, 158, 11, 0.25)'
-                                : isHL
-                                  ? 'rgba(16, 185, 129, 0.25)'
-                                  : isSource
-                                    ? 'rgba(34, 211, 238, 0.18)'
-                                    : 'transparent',
-                              fontWeight: isActive || isHL ? 700 : 400,
-                            }}
-                          >
+                          <DPCell key={c} $tone={tone}>
                             {cell}
-                          </td>
+                          </DPCell>
                         );
                       })}
                     </tr>
