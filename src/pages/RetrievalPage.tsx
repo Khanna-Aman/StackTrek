@@ -1,0 +1,593 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import styled from 'styled-components';
+import { Layers, Search, FileSearch, RefreshCw } from 'lucide-react';
+import {
+  PageHeader,
+  Eyebrow,
+  PageTitle,
+  PageSub,
+  TabRow,
+  TabBtn,
+  WorkbenchGrid,
+  Card,
+  StageBox,
+  ControlsRow,
+  Input,
+  MonoTag,
+} from '@/components/workbench/WorkbenchStyles';
+import { Button } from '@/components/common/Button';
+import { PlaybackControls } from '@/components/workbench/PlaybackControls';
+import { PseudocodeTrace } from '@/components/workbench/PseudocodeTrace';
+import { TelemetryStrip } from '@/components/workbench/TelemetryStrip';
+import { useTracePlayback } from '@/hooks/useTracePlayback';
+import { useProgress } from '@/state/ProgressContext';
+import {
+  ScoredCandidate,
+  TrieTerm,
+  CorpusDoc,
+  traceTopKMinHeap,
+  traceTrieAutocomplete,
+  traceInvertedIndex,
+} from '@/engine/retrieval';
+
+type RetrievalTab = 'top-k' | 'trie' | 'inverted-index';
+
+const StreamGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 0.45rem;
+`;
+
+const StreamCell = styled.div<{ $state: 'active' | 'inHeap' | 'pruned' | 'pending' }>`
+  padding: 0.45rem 0.55rem;
+  border-radius: 6px;
+  font-family: ${({ theme }) => theme.fonts.mono};
+  font-size: 0.76rem;
+  border: 1px solid
+    ${({ $state, theme }) => {
+      if ($state === 'active') return theme.colors.amber;
+      if ($state === 'inHeap') return theme.colors.emerald;
+      return theme.colors.border;
+    }};
+  background-color: ${({ $state, theme }) => {
+    if ($state === 'active') return theme.colors.amberSoft;
+    if ($state === 'inHeap') return theme.colors.emeraldSoft;
+    return theme.colors.surface;
+  }};
+  opacity: ${({ $state }) => ($state === 'pruned' ? 0.55 : 1)};
+  display: flex;
+  justify-content: space-between;
+`;
+
+const HeapNodesRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: center;
+  margin-top: 0.85rem;
+`;
+
+const HeapNodeBox = styled.div<{ $isRoot: boolean }>`
+  min-width: 112px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1.5px solid
+    ${({ $isRoot, theme }) => ($isRoot ? theme.colors.amber : theme.colors.accent)};
+  background-color: ${({ $isRoot, theme }) =>
+    $isRoot ? theme.colors.amberSoft : theme.colors.accentSoft};
+  font-family: ${({ theme }) => theme.fonts.mono};
+  text-align: center;
+
+  small {
+    display: block;
+    font-size: 0.68rem;
+    color: ${({ theme }) => theme.colors.textSecondary};
+  }
+  strong {
+    display: block;
+    font-size: 0.86rem;
+    color: ${({ theme }) => theme.colors.text};
+  }
+`;
+
+const ResultTable = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ${({ theme }) => theme.fonts.mono};
+  font-size: 0.8rem;
+
+  th, td {
+    text-align: left;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  }
+
+  th {
+    color: ${({ theme }) => theme.colors.textMuted};
+    font-size: 0.72rem;
+    text-transform: uppercase;
+  }
+`;
+
+const DEFAULT_CANDIDATES: ScoredCandidate[] = [
+  { id: 'c1', label: 'item_01', score: 0.42 },
+  { id: 'c2', label: 'item_02', score: 0.88 },
+  { id: 'c3', label: 'item_03', score: 0.61 },
+  { id: 'c4', label: 'item_04', score: 0.94 },
+  { id: 'c5', label: 'item_05', score: 0.35 },
+  { id: 'c6', label: 'item_06', score: 0.79 },
+  { id: 'c7', label: 'item_07', score: 0.91 },
+  { id: 'c8', label: 'item_08', score: 0.53 },
+  { id: 'c9', label: 'item_09', score: 0.84 },
+  { id: 'c10', label: 'item_10', score: 0.67 },
+];
+
+const DEFAULT_CORPUS: TrieTerm[] = [
+  { term: 'semantic search', weight: 98 },
+  { term: 'segment tree', weight: 74 },
+  { term: 'select top k', weight: 89 },
+  { term: 'sparse retrieval', weight: 95 },
+  { term: 'stack frame', weight: 65 },
+  { term: 'shortest path', weight: 82 },
+  { term: 'sliding window', weight: 87 },
+  { term: 'reranker pipeline', weight: 93 },
+  { term: 'retrieval augmented', weight: 96 },
+  { term: 'recommendation heap', weight: 91 },
+];
+
+const CORPUS_DOCS: CorpusDoc[] = [
+  {
+    id: 'doc-1',
+    title: 'Two-Stage Retrieval & Re-Ranking',
+    text: 'Sparse BM25 inverted index retrieval feeds top candidates into a neural reranker and min-heap selector.',
+  },
+  {
+    id: 'doc-2',
+    title: 'Top-K Min-Heap Candidate Selection',
+    text: 'Maintain a bounded size-K min-heap to select top ranked items in O(N log K) without sorting all N items.',
+  },
+  {
+    id: 'doc-3',
+    title: 'Prefix Trie Query Autocomplete',
+    text: 'Weighted tries walk query prefixes in O(L) time and rank high-frequency search completions.',
+  },
+  {
+    id: 'doc-4',
+    title: 'Graph Shortest Path & Dijkstra',
+    text: 'Priority queues relax weighted graph edges efficiently for routing and kNN graph search.',
+  },
+  {
+    id: 'doc-5',
+    title: 'Hash Tables for Feature Deduplication',
+    text: 'Open addressing and chaining hash maps enable O(1) expected lookups in feature stores and caches.',
+  },
+  {
+    id: 'doc-6',
+    title: 'BM25 Sparse Term Weighting',
+    text: 'BM25 combines inverse document frequency with term saturation to score sparse retrieval matches.',
+  },
+];
+
+export const RetrievalPage: React.FC = () => {
+  const { module } = useParams<{ module?: string }>();
+  const navigate = useNavigate();
+  const { markRetrievalVisited } = useProgress();
+
+  const activeTab: RetrievalTab =
+    module === 'trie' || module === 'inverted-index' ? module : 'top-k';
+
+  useEffect(() => {
+    markRetrievalVisited(activeTab);
+  }, [activeTab, markRetrievalVisited]);
+
+  // Top-K State
+  const [candidates, setCandidates] = useState<ScoredCandidate[]>(DEFAULT_CANDIDATES);
+  const [kValue, setKValue] = useState(3);
+  const topKTrace = useMemo(() => traceTopKMinHeap(candidates, kValue), [candidates, kValue]);
+  const topKPlayback = useTracePlayback(topKTrace.frames, 650);
+
+  // Trie State
+  const [prefix, setPrefix] = useState('se');
+  const trieTrace = useMemo(() => traceTrieAutocomplete(DEFAULT_CORPUS, prefix, 6), [prefix]);
+  const triePlayback = useTracePlayback(trieTrace.frames, 550);
+
+  // Inverted Index State
+  const [searchQuery, setSearchQuery] = useState('bm25 min heap retrieval');
+  const indexTrace = useMemo(() => traceInvertedIndex(CORPUS_DOCS, searchQuery), [searchQuery]);
+
+  const randomizeScores = () => {
+    setCandidates(prev =>
+      prev.map(item => ({
+        ...item,
+        score: Number((0.15 + Math.random() * 0.84).toFixed(2)),
+      }))
+    );
+  };
+
+  const setTab = (tab: RetrievalTab) => {
+    navigate(`/retrieval/${tab}`);
+  };
+
+  return (
+    <div>
+      <PageHeader>
+        <div>
+          <Eyebrow>AI &amp; Search Systems Primitives</Eyebrow>
+          <PageTitle>Retrieval &amp; Ranking Workbench</PageTitle>
+          <PageSub>
+            Inspect the classic data structures powering modern search engines, RAG pipelines, and
+            recommender ranking systems.
+          </PageSub>
+        </div>
+      </PageHeader>
+
+      <TabRow role="tablist" aria-label="AI Retrieval Modules">
+        <TabBtn
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'top-k'}
+          $active={activeTab === 'top-k'}
+          onClick={() => setTab('top-k')}
+        >
+          <Layers size={15} />
+          Top-K Min-Heap Streamer
+        </TabBtn>
+        <TabBtn
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'trie'}
+          $active={activeTab === 'trie'}
+          onClick={() => setTab('trie')}
+        >
+          <Search size={15} />
+          Weighted Trie Autocomplete
+        </TabBtn>
+        <TabBtn
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'inverted-index'}
+          $active={activeTab === 'inverted-index'}
+          onClick={() => setTab('inverted-index')}
+        >
+          <FileSearch size={15} />
+          Inverted Index &amp; BM25
+        </TabBtn>
+      </TabRow>
+
+      {activeTab === 'top-k' && (
+        <WorkbenchGrid>
+          <Card>
+            <ControlsRow>
+              <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                K:
+                <Input
+                  type="number"
+                  min={1}
+                  max={6}
+                  value={kValue}
+                  onChange={e => setKValue(Math.max(1, Math.min(6, Number(e.target.value) || 1)))}
+                  style={{ width: '64px' }}
+                  aria-label="Top K value"
+                />
+              </label>
+              <Button $variant="secondary" $size="sm" onClick={randomizeScores}>
+                <RefreshCw size={14} />
+                Resample Scores
+              </Button>
+              <MonoTag $tone="emerald">
+                {topKTrace.heapComparisons} heap comps vs ~{topKTrace.fullSortComparisons} full sort
+              </MonoTag>
+            </ControlsRow>
+
+            <StageBox>
+              <div style={{ fontSize: '0.78rem', opacity: 0.78, marginBottom: '0.5rem' }}>
+                Incoming Scored Candidate Stream (N={candidates.length}):
+              </div>
+              <StreamGrid>
+                {candidates.map((cand, idx) => {
+                  const frame = topKPlayback.currentFrame;
+                  const inHeap = frame.heap.some(h => h.id === cand.id);
+                  const state =
+                    idx === frame.streamIndex
+                      ? 'active'
+                      : inHeap
+                        ? 'inHeap'
+                        : idx < frame.streamIndex
+                          ? 'pruned'
+                          : 'pending';
+                  return (
+                    <StreamCell key={cand.id} $state={state}>
+                      <span>{cand.label}</span>
+                      <strong>{cand.score.toFixed(2)}</strong>
+                    </StreamCell>
+                  );
+                })}
+              </StreamGrid>
+
+              <div
+                style={{
+                  fontSize: '0.78rem',
+                  opacity: 0.82,
+                  marginTop: '1.1rem',
+                  textAlign: 'center',
+                }}
+              >
+                Active Min-Heap (size ≤ {kValue}) — heap[0] is the eviction gate:
+              </div>
+              <HeapNodesRow>
+                {topKPlayback.currentFrame.heap.length === 0 ? (
+                  <MonoTag>Heap empty (step forward to stream)</MonoTag>
+                ) : (
+                  topKPlayback.currentFrame.heap.map((item, idx) => (
+                    <HeapNodeBox key={item.id} $isRoot={idx === 0}>
+                      <small>{idx === 0 ? 'heap[0] · MIN' : `heap[${idx}]`}</small>
+                      <strong>{item.label}</strong>
+                      <small>score {item.score.toFixed(2)}</small>
+                    </HeapNodeBox>
+                  ))
+                )}
+              </HeapNodesRow>
+            </StageBox>
+
+            <PlaybackControls
+              stepIndex={topKPlayback.stepIndex}
+              totalSteps={topKPlayback.totalSteps}
+              isPlaying={topKPlayback.isPlaying}
+              speed={topKPlayback.speed}
+              onStepBack={topKPlayback.stepBack}
+              onTogglePlay={topKPlayback.togglePlay}
+              onStepForward={topKPlayback.stepForward}
+              onReset={topKPlayback.reset}
+              onScrub={topKPlayback.scrub}
+              onSpeedChange={topKPlayback.setSpeed}
+            />
+          </Card>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <TelemetryStrip
+              metrics={[
+                { label: 'Time', value: 'O(N log K)', tone: 'emerald' },
+                { label: 'Space', value: `O(K=${kValue})`, tone: 'accent' },
+                {
+                  label: 'Heap Comps',
+                  value: topKPlayback.currentFrame.heapComparisons,
+                  tone: 'amber',
+                },
+                {
+                  label: 'Decision',
+                  value: topKPlayback.currentFrame.decision.toUpperCase(),
+                },
+              ]}
+            />
+            <PseudocodeTrace
+              title="Top-K Min-Heap Streaming"
+              lines={topKTrace.pseudocode}
+              activeLine={topKPlayback.currentFrame.codeLine}
+              explanation={topKPlayback.currentFrame.explanation}
+              variables={{
+                streamIdx: topKPlayback.currentFrame.streamIndex,
+                heapSize: topKPlayback.currentFrame.heap.length,
+                minGate: topKPlayback.currentFrame.heap[0]?.score.toFixed(2) ?? 'none',
+              }}
+            />
+            <Card>
+              <strong style={{ fontSize: '0.88rem' }}>Production Ranking Note</strong>
+              <p style={{ fontSize: '0.82rem', opacity: 0.85 }}>
+                In recommender systems and RAG re-ranking, scoring 50,000 candidates to show the
+                top 10 never requires sorting all 50,000 items. A bounded Min-Heap prunes every
+                candidate below <code>heap[0]</code> in <code>O(1)</code> and keeps memory at{' '}
+                <code>O(K)</code>.
+              </p>
+            </Card>
+          </div>
+        </WorkbenchGrid>
+      )}
+
+      {activeTab === 'trie' && (
+        <WorkbenchGrid>
+          <Card>
+            <ControlsRow>
+              <label style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                Prefix Query:
+                <Input
+                  type="text"
+                  value={prefix}
+                  onChange={e => setPrefix(e.target.value)}
+                  placeholder="Type e.g. se, re, s..."
+                  aria-label="Autocomplete prefix"
+                  style={{ minWidth: '200px' }}
+                />
+              </label>
+              <Button $variant="secondary" $size="sm" onClick={() => setPrefix('re')}>
+                Preset: &quot;re&quot;
+              </Button>
+              <Button $variant="secondary" $size="sm" onClick={() => setPrefix('s')}>
+                Preset: &quot;s&quot;
+              </Button>
+            </ControlsRow>
+
+            <StageBox>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '1rem' }}>
+                <MonoTag $tone="accent">root</MonoTag>
+                {triePlayback.currentFrame.prefixWalked.split('').map((ch, idx) => (
+                  <React.Fragment key={idx}>
+                    <span>→</span>
+                    <MonoTag $tone="emerald">&apos;{ch}&apos;</MonoTag>
+                  </React.Fragment>
+                ))}
+              </div>
+
+              <ResultTable>
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Indexed Completion</th>
+                    <th>Prior Weight</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {triePlayback.currentFrame.matchedTerms.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} style={{ opacity: 0.7 }}>
+                        No indexed terms match prefix &quot;{triePlayback.currentFrame.prefixWalked}&quot;.
+                      </td>
+                    </tr>
+                  ) : (
+                    triePlayback.currentFrame.matchedTerms.map((term, idx) => (
+                      <tr key={term.term}>
+                        <td>#{idx + 1}</td>
+                        <td>
+                          <strong style={{ color: '#22D3EE' }}>
+                            {term.term.slice(0, triePlayback.currentFrame.prefixWalked.length)}
+                          </strong>
+                          {term.term.slice(triePlayback.currentFrame.prefixWalked.length)}
+                        </td>
+                        <td>{term.weight}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </ResultTable>
+            </StageBox>
+
+            <PlaybackControls
+              stepIndex={triePlayback.stepIndex}
+              totalSteps={triePlayback.totalSteps}
+              isPlaying={triePlayback.isPlaying}
+              speed={triePlayback.speed}
+              onStepBack={triePlayback.stepBack}
+              onTogglePlay={triePlayback.togglePlay}
+              onStepForward={triePlayback.stepForward}
+              onReset={triePlayback.reset}
+              onScrub={triePlayback.scrub}
+              onSpeedChange={triePlayback.setSpeed}
+            />
+          </Card>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <TelemetryStrip
+              metrics={[
+                { label: 'Lookup', value: 'O(|prefix|)', tone: 'emerald' },
+                { label: 'Corpus Size', value: DEFAULT_CORPUS.length, tone: 'accent' },
+                {
+                  label: 'Matches',
+                  value: triePlayback.currentFrame.matchedTerms.length,
+                  tone: 'amber',
+                },
+              ]}
+            />
+            <PseudocodeTrace
+              title="Trie Prefix Walk"
+              lines={trieTrace.pseudocode}
+              activeLine={triePlayback.currentFrame.codeLine}
+              explanation={triePlayback.currentFrame.explanation}
+              variables={{
+                walked: triePlayback.currentFrame.prefixWalked || '""',
+                hits: triePlayback.currentFrame.matchedTerms.length,
+              }}
+            />
+          </div>
+        </WorkbenchGrid>
+      )}
+
+      {activeTab === 'inverted-index' && (
+        <WorkbenchGrid>
+          <Card>
+            <ControlsRow>
+              <label style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1 }}>
+                Search Query:
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Enter keywords (e.g. bm25 heap trie)"
+                  aria-label="Inverted index search query"
+                  style={{ flex: 1, minWidth: '220px' }}
+                />
+              </label>
+              <Button
+                $variant="secondary"
+                $size="sm"
+                onClick={() => setSearchQuery('sparse retrieval reranker')}
+              >
+                Query: Sparse Reranker
+              </Button>
+            </ControlsRow>
+
+            <StageBox style={{ justifyContent: 'flex-start', gap: '0.9rem' }}>
+              <div>
+                <div style={{ fontSize: '0.78rem', opacity: 0.78, marginBottom: '0.4rem' }}>
+                  Token Posting Lists &amp; IDF Weights:
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  {indexTrace.steps.map(st => (
+                    <MonoTag
+                      key={st.term}
+                      $tone={st.postings.length > 0 ? 'accent' : 'coral'}
+                    >
+                      {st.term}: df={st.postings.length}, idf={st.idf}
+                    </MonoTag>
+                  ))}
+                </div>
+              </div>
+
+              <ResultTable>
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Document</th>
+                    <th>Matched Terms</th>
+                    <th>BM25 Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {indexTrace.results.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} style={{ opacity: 0.7 }}>
+                        No documents matched query tokens.
+                      </td>
+                    </tr>
+                  ) : (
+                    indexTrace.results.map((res, idx) => (
+                      <tr key={res.docId}>
+                        <td>#{idx + 1}</td>
+                        <td>
+                          <strong>{res.title}</strong>
+                          <div style={{ fontSize: '0.72rem', opacity: 0.72 }}>{res.docId}</div>
+                        </td>
+                        <td>{res.matchedTerms.join(', ')}</td>
+                        <td style={{ color: '#10B981', fontWeight: 700 }}>
+                          {res.score.toFixed(4)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </ResultTable>
+            </StageBox>
+          </Card>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <TelemetryStrip
+              metrics={[
+                { label: 'Indexed Docs', value: CORPUS_DOCS.length, tone: 'accent' },
+                { label: 'Unique Terms', value: Object.keys(indexTrace.indexMap).length },
+                { label: 'Query Tokens', value: indexTrace.tokens.length, tone: 'amber' },
+                { label: 'Hits', value: indexTrace.results.length, tone: 'emerald' },
+              ]}
+            />
+            <PseudocodeTrace
+              title="Sparse BM25 Inverted Index"
+              lines={indexTrace.pseudocode}
+              activeLine={indexTrace.results.length ? 5 : 2}
+              explanation={
+                indexTrace.steps.map(s => s.explanation).join(' ') || 'Enter query tokens.'
+              }
+            />
+          </div>
+        </WorkbenchGrid>
+      )}
+    </div>
+  );
+};

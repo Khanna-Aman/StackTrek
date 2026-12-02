@@ -1,48 +1,53 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import { Header } from './Header';
-import { Sidebar } from './Sidebar';
-import { useIsMobile } from '@/hooks/useMediaQuery';
+import { TopBar } from './TopBar';
+import { CommandPalette } from './CommandPalette';
+import { Footer } from './Footer';
 
-const LayoutContainer = styled.div`
-  display: flex;
+const Shell = styled.div`
   min-height: 100vh;
-  background-color: ${({ theme }) => theme.colors.background};
-`;
-
-const MainContent = styled.main<{ $isMobile: boolean }>`
-  flex: 1;
   display: flex;
   flex-direction: column;
-  margin-left: ${({ $isMobile }) => ($isMobile ? '0' : '280px')};
-  transition: margin-left ${({ theme }) => theme.transitions.normal};
+  background-color: ${({ theme }) => theme.colors.bg};
+  background-image: radial-gradient(
+    ${({ theme }) => theme.colors.gridDot} 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
 `;
 
-const ContentArea = styled.div`
+const Main = styled.main`
   flex: 1;
-  padding: ${({ theme }) => theme.spacing[6]};
-  max-width: 100%;
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2.5rem;
 
-  @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
-    padding: ${({ theme }) => theme.spacing[4]};
+  @media (max-width: 640px) {
+    padding: 1rem 0.85rem 2rem;
   }
 `;
 
-interface LayoutProps {
-  children: React.ReactNode;
-}
+export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-export const Layout: React.FC<LayoutProps> = ({ children }) => {
-  const isMobile = useIsMobile();
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
-    <LayoutContainer>
-      <Sidebar />
-      <MainContent $isMobile={isMobile}>
-        <Header />
-        <ContentArea>{children}</ContentArea>
-      </MainContent>
-    </LayoutContainer>
+    <Shell>
+      <TopBar onOpenPalette={() => setPaletteOpen(true)} />
+      <Main>{children}</Main>
+      <Footer />
+      <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </Shell>
   );
 };

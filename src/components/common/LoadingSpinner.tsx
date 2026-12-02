@@ -1,67 +1,34 @@
 import React from 'react';
 import styled, { keyframes } from 'styled-components';
 
-interface LoadingSpinnerProps {
-  size?: 'sm' | 'md' | 'lg';
-  color?: string;
-  className?: string;
-}
-
 const spin = keyframes`
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 `;
 
-const SpinnerContainer = styled.div`
+const Wrap = styled.div`
+  min-height: 45vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 200px;
+  gap: 0.85rem;
+  color: ${({ theme }) => theme.colors.textSecondary};
+  font-family: ${({ theme }) => theme.fonts.mono};
+  font-size: 0.85rem;
 `;
 
-const Spinner = styled.div<{ $size: string; $color?: string }>`
-  width: ${({ $size }) => {
-    switch ($size) {
-      case 'sm':
-        return '20px';
-      case 'md':
-        return '32px';
-      case 'lg':
-        return '48px';
-      default:
-        return '32px';
-    }
-  }};
-  height: ${({ $size }) => {
-    switch ($size) {
-      case 'sm':
-        return '20px';
-      case 'md':
-        return '32px';
-      case 'lg':
-        return '48px';
-      default:
-        return '32px';
-    }
-  }};
-  border: 3px solid ${({ theme }) => theme.colors.backgroundTertiary};
-  border-top: 3px solid ${({ $color, theme }) => $color || theme.colors.primary};
+const Ring = styled.div`
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  animation: ${spin} 1s linear infinite;
+  border: 2px solid ${({ theme }) => theme.colors.border};
+  border-top-color: ${({ theme }) => theme.colors.accent};
+  animation: ${spin} 700ms linear infinite;
 `;
 
-export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
-  size = 'md',
-  color,
-  className,
-}) => {
-  return (
-    <SpinnerContainer className={className}>
-      <Spinner $size={size} $color={color} />
-    </SpinnerContainer>
-  );
-};
+export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading module...' }) => (
+  <Wrap role="status" aria-live="polite">
+    <Ring />
+    <span>{label}</span>
+  </Wrap>
+);
