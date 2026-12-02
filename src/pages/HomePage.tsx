@@ -193,6 +193,7 @@ export const HomePage: React.FC = () => {
   const { progress, level } = useProgress();
 
   const [obsTab, setObsTab] = useState<ObservatoryTab>('hnsw');
+  const [hnswView, setHnswView] = useState<'stack' | 'flat'>('stack');
   const [autoPlay, setAutoPlay] = useState(true);
 
   // HNSW Observatory state
@@ -375,6 +376,7 @@ export const HomePage: React.FC = () => {
                 frame={hnswFrame}
                 query={hnswQuery}
                 visibleLayer="all"
+                viewMode={hnswView}
                 onQueryMove={pt => {
                   setHnswQuery(pt);
                   setAutoPlay(true);
@@ -391,7 +393,7 @@ export const HomePage: React.FC = () => {
                   gap: '0.5rem',
                 }}
               >
-                <span>Click canvas to relocate Query Q · {hnswFrame.explanation}</span>
+                <span>Click any plane to relocate Query Q · {hnswFrame.explanation}</span>
               </div>
             </div>
           )}
@@ -437,10 +439,21 @@ export const HomePage: React.FC = () => {
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Button $variant="ghost" $size="sm" onClick={() => setAutoPlay(p => !p)}>
-              {autoPlay ? 'Pause loop' : 'Resume loop'}
-            </Button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <Button $variant="ghost" $size="sm" onClick={() => setAutoPlay(p => !p)}>
+                {autoPlay ? 'Pause loop' : 'Resume loop'}
+              </Button>
+              {obsTab === 'hnsw' && (
+                <Button
+                  $variant="secondary"
+                  $size="sm"
+                  onClick={() => setHnswView(v => (v === 'stack' ? 'flat' : 'stack'))}
+                >
+                  {hnswView === 'stack' ? '2D Flat' : '2.5D Stack'}
+                </Button>
+              )}
+            </div>
             <Button
               $variant="outline"
               $size="sm"

@@ -18,6 +18,13 @@ describe('2D HNSW Hierarchical Vector Search Engine', () => {
     expect(trace.retrievedIds.length).toBe(4);
     expect(trace.recallAtK).toBeGreaterThanOrEqual(0.75);
     expect(trace.distanceEvals).toBeLessThan(trace.bruteForceEvals);
-    expect(trace.frames[trace.frames.length - 1].phase).toBe('done');
+    const lastFrame = trace.frames[trace.frames.length - 1];
+    expect(lastFrame.phase).toBe('done');
+    expect(lastFrame.layerDrops).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fromLayer: 2, toLayer: 1 }),
+        expect.objectContaining({ fromLayer: 1, toLayer: 0 }),
+      ])
+    );
   });
 });

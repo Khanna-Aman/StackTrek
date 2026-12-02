@@ -33,7 +33,7 @@ export const AboutPage: React.FC = () => (
     <PageHeader>
       <div>
         <Eyebrow>Engineering &amp; Architecture</Eyebrow>
-        <PageTitle>About StackTrek v2.2</PageTitle>
+        <PageTitle>About StackTrek v2.3</PageTitle>
         <PageSub>
           A zero-backend, deterministic workbench built with React 18, TypeScript, Vite, and
           Web Workers for inspecting core data structures and search/ranking primitives.

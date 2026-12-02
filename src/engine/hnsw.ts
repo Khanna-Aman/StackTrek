@@ -25,6 +25,7 @@ export interface HnswFrame {
   visitedIds: number[];
   frontierIds: number[];
   hopTrail: { from: number; to: number; layer: 0 | 1 | 2 }[];
+  layerDrops: { nodeId: number; fromLayer: 2 | 1; toLayer: 1 | 0 }[];
   bestIds: number[];
   distanceEvals: number;
   phase: 'entry' | 'greedy-hop' | 'drop-layer' | 'beam-search' | 'done';
@@ -211,6 +212,7 @@ export function traceHNSWSearch(
   };
 
   const hopTrail: HnswFrame['hopTrail'] = [];
+  const layerDrops: HnswFrame['layerDrops'] = [];
   const frames: HnswFrame[] = [];
   let currId = graph.entryPointId;
   distToQuery(currId);
@@ -221,6 +223,7 @@ export function traceHNSWSearch(
     visitedIds: [currId],
     frontierIds: [],
     hopTrail: [],
+    layerDrops: [],
     bestIds: [currId],
     distanceEvals: evaluated.size,
     phase: 'entry',
@@ -256,6 +259,7 @@ export function traceHNSWSearch(
           visitedIds: Array.from(evaluated),
           frontierIds: [],
           hopTrail: [...hopTrail],
+          layerDrops: [...layerDrops],
           bestIds: [currId],
           distanceEvals: evaluated.size,
           phase: 'greedy-hop',
@@ -265,12 +269,14 @@ export function traceHNSWSearch(
       }
     }
 
+    layerDrops.push({ nodeId: currId, fromLayer: layer, toLayer: (layer - 1) as 1 | 0 });
     frames.push({
       layer: (layer - 1) as 1 | 0,
       currentId: currId,
       visitedIds: Array.from(evaluated),
       frontierIds: [],
       hopTrail: [...hopTrail],
+      layerDrops: [...layerDrops],
       bestIds: [currId],
       distanceEvals: evaluated.size,
       phase: 'drop-layer',
@@ -317,6 +323,7 @@ export function traceHNSWSearch(
       visitedIds: Array.from(evaluated),
       frontierIds: candidates.map(x => x.id),
       hopTrail: [...hopTrail],
+      layerDrops: [...layerDrops],
       bestIds: bestPool.slice(0, safeK).map(x => x.id),
       distanceEvals: evaluated.size,
       phase: 'beam-search',
@@ -345,6 +352,7 @@ export function traceHNSWSearch(
     visitedIds: Array.from(evaluated),
     frontierIds: [],
     hopTrail: [...hopTrail],
+    layerDrops: [...layerDrops],
     bestIds: retrievedIds,
     distanceEvals: evaluated.size,
     phase: 'done',

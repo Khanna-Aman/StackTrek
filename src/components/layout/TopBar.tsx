@@ -255,7 +255,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenPalette }) => {
               <circle cx="23.5" cy="22.75" r="2.25" fill="#22D3EE" />
             </svg>
             <span>StackTrek</span>
-            <VersionBadge>v2.2</VersionBadge>
+            <VersionBadge>v2.3</VersionBadge>
           </BrandLink>
 
           <Nav aria-label="Primary navigation">
