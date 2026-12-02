@@ -1,157 +1,153 @@
-export const lightTheme = {
+export type ThemeMode = 'dark' | 'light';
+
+export interface WorkbenchTheme {
+  mode: ThemeMode;
   colors: {
-    primary: '#059669',
-    primaryHover: '#047857',
-    primaryLight: '#d1fae5',
-    secondary: '#0891b2',
-    secondaryHover: '#0e7490',
-    secondaryLight: '#cffafe',
+    bg: string;
+    surface: string;
+    elevated: string;
+    surfaceHover: string;
+    border: string;
+    borderStrong: string;
+    gridDot: string;
 
-    background: '#ffffff',
-    backgroundSecondary: '#f8fafc',
-    backgroundTertiary: '#f1f5f9',
+    text: string;
+    textSecondary: string;
+    textMuted: string;
 
-    surface: '#ffffff',
-    surfaceHover: '#f8fafc',
+    accent: string;
+    accentHover: string;
+    accentSoft: string;
+    accentText: string;
 
-    text: '#1e293b',
-    textSecondary: '#64748b',
-    textMuted: '#94a3b8',
+    amber: string;
+    amberSoft: string;
+    emerald: string;
+    emeraldSoft: string;
+    coral: string;
+    coralSoft: string;
+    violet: string;
+    violetSoft: string;
 
-    border: '#e2e8f0',
-    borderLight: '#f1f5f9',
-
-    success: '#10b981',
-    successLight: '#d1fae5',
-    warning: '#f59e0b',
-    warningLight: '#fef3c7',
-    error: '#ef4444',
-    errorLight: '#fee2e2',
-    info: '#3b82f6',
-    infoLight: '#dbeafe',
-
-    shadow: 'rgba(0, 0, 0, 0.1)',
-    shadowMedium: 'rgba(0, 0, 0, 0.15)',
-    shadowLarge: 'rgba(0, 0, 0, 0.2)',
-  },
-
+    codeBg: string;
+    codeHeader: string;
+    shadowSm: string;
+    shadowMd: string;
+    shadowLg: string;
+  };
   fonts: {
-    primary: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    mono: '"JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier, monospace',
-  },
+    display: string;
+    sans: string;
+    mono: string;
+  };
+  radii: {
+    sm: string;
+    md: string;
+    lg: string;
+    xl: string;
+    full: string;
+  };
+  breakpoints: {
+    sm: string;
+    md: string;
+    lg: string;
+    xl: string;
+  };
+}
 
-  fontSizes: {
-    xs: '0.75rem',
-    sm: '0.875rem',
-    base: '1rem',
-    lg: '1.125rem',
-    xl: '1.25rem',
-    '2xl': '1.5rem',
-    '3xl': '1.875rem',
-    '4xl': '2.25rem',
-    '5xl': '3rem',
+const shared = {
+  fonts: {
+    display: '"Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    sans: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   },
-
-  fontWeights: {
-    light: 300,
-    normal: 400,
-    medium: 500,
-    semibold: 600,
-    bold: 700,
-  },
-
-  lineHeights: {
-    tight: 1.25,
-    normal: 1.5,
-    relaxed: 1.75,
-  },
-
-  spacing: {
-    0: '0',
-    1: '0.25rem',
-    2: '0.5rem',
-    3: '0.75rem',
-    4: '1rem',
-    5: '1.25rem',
-    6: '1.5rem',
-    8: '2rem',
-    10: '2.5rem',
-    12: '3rem',
-    16: '4rem',
-    20: '5rem',
-    24: '6rem',
-    32: '8rem',
-  },
-
-  borderRadius: {
-    none: '0',
-    sm: '0.125rem',
-    base: '0.25rem',
-    md: '0.375rem',
-    lg: '0.5rem',
-    xl: '0.75rem',
-    '2xl': '1rem',
+  radii: {
+    sm: '4px',
+    md: '8px',
+    lg: '12px',
+    xl: '16px',
     full: '9999px',
   },
-
-  shadows: {
-    sm: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-    base: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
-    md: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-    lg: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-    xl: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-  },
-
   breakpoints: {
     sm: '640px',
     md: '768px',
     lg: '1024px',
     xl: '1280px',
-    '2xl': '1536px',
-  },
-
-  zIndex: {
-    dropdown: 1000,
-    sticky: 1020,
-    fixed: 1030,
-    modal: 1040,
-    popover: 1050,
-    tooltip: 1060,
-  },
-
-  transitions: {
-    fast: '150ms ease-in-out',
-    normal: '250ms ease-in-out',
-    slow: '350ms ease-in-out',
   },
 };
 
-export const darkTheme = {
-  ...lightTheme,
+export const darkTheme: WorkbenchTheme = {
+  mode: 'dark',
   colors: {
-    ...lightTheme.colors,
-    primary: '#818cf8',
-    primaryHover: '#6366f1',
-    primaryLight: '#312e81',
+    bg: '#0B0F14',
+    surface: '#11161D',
+    elevated: '#171E28',
+    surfaceHover: '#1D2633',
+    border: '#232D3B',
+    borderStrong: '#334155',
+    gridDot: 'rgba(139, 152, 169, 0.14)',
 
-    background: '#0f172a',
-    backgroundSecondary: '#1e293b',
-    backgroundTertiary: '#334155',
+    text: '#E6EDF3',
+    textSecondary: '#94A3B8',
+    textMuted: '#64748B',
 
-    surface: '#1e293b',
-    surfaceHover: '#334155',
+    accent: '#22D3EE',
+    accentHover: '#06B6D4',
+    accentSoft: 'rgba(34, 211, 238, 0.12)',
+    accentText: '#071318',
 
-    text: '#f8fafc',
-    textSecondary: '#cbd5e1',
-    textMuted: '#94a3b8',
+    amber: '#F59E0B',
+    amberSoft: 'rgba(245, 158, 11, 0.14)',
+    emerald: '#10B981',
+    emeraldSoft: 'rgba(16, 185, 129, 0.14)',
+    coral: '#F43F5E',
+    coralSoft: 'rgba(244, 63, 94, 0.14)',
+    violet: '#A78BFA',
+    violetSoft: 'rgba(167, 139, 250, 0.14)',
 
-    border: '#334155',
-    borderLight: '#475569',
-
-    shadow: 'rgba(0, 0, 0, 0.3)',
-    shadowMedium: 'rgba(0, 0, 0, 0.4)',
-    shadowLarge: 'rgba(0, 0, 0, 0.5)',
+    codeBg: '#0D1218',
+    codeHeader: '#141B24',
+    shadowSm: '0 1px 2px rgba(0, 0, 0, 0.45)',
+    shadowMd: '0 8px 24px rgba(0, 0, 0, 0.45)',
+    shadowLg: '0 20px 48px rgba(0, 0, 0, 0.6)',
   },
+  ...shared,
 };
 
-export type Theme = typeof lightTheme;
+export const lightTheme: WorkbenchTheme = {
+  mode: 'light',
+  colors: {
+    bg: '#FAF9F6',
+    surface: '#FFFFFF',
+    elevated: '#F3F1EC',
+    surfaceHover: '#EAE6DE',
+    border: '#E2DFD7',
+    borderStrong: '#C8C3B8',
+    gridDot: 'rgba(20, 25, 32, 0.09)',
+
+    text: '#141920',
+    textSecondary: '#4B5563',
+    textMuted: '#6B7280',
+
+    accent: '#0E7490',
+    accentHover: '#155E75',
+    accentSoft: 'rgba(14, 116, 144, 0.1)',
+    accentText: '#FFFFFF',
+
+    amber: '#D97706',
+    amberSoft: 'rgba(217, 119, 6, 0.12)',
+    emerald: '#059669',
+    emeraldSoft: 'rgba(5, 150, 105, 0.12)',
+    coral: '#E11D48',
+    coralSoft: 'rgba(225, 29, 72, 0.1)',
+    violet: '#6D28D9',
+    violetSoft: 'rgba(109, 40, 217, 0.1)',
+
+    codeBg: '#11161D',
+    codeHeader: '#171E28',
+    shadowSm: '0 1px 2px rgba(20, 25, 32, 0.06)',
+    shadowMd: '0 8px 24px rgba(20, 25, 32, 0.08)',
+    shadowLg: '0 20px 44px rgba(20, 25, 32, 0.12)',
+  },
+  ...shared,
+};

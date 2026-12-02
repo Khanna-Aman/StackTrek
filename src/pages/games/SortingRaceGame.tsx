@@ -1,219 +1,226 @@
-import React, { useState, useEffect } from 'react';
-import styled from 'styled-components';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import styled from 'styled-components';
+import { ArrowLeft, Play, RotateCcw } from 'lucide-react';
 import {
-  ArrowLeft,
-  Play,
-  Pause,
-  RotateCcw,
-  Trophy,
-  Timer,
-  Target,
-  Navigation,
-  Route,
-  Lightbulb
-} from 'lucide-react';
+  PageHeader,
+  Eyebrow,
+  PageTitle,
+  Card,
+  ControlsRow,
+  Select,
+  MonoTag,
+} from '@/components/workbench/WorkbenchStyles';
 import { Button } from '@/components/common/Button';
+import { SortAlgorithmId, traceSort } from '@/engine/algorithms';
+import { useProgress } from '@/state/ProgressContext';
 
-const Container = styled.div`
-  padding: 2rem;
-  max-width: 1400px;
-  margin: 0 auto;
-  min-height: 100vh;
-`;
-
-const Header = styled.div`
-  position: absolute;
-  top: 2rem;
-  left: 2rem;
-`;
-
-const BackButton = styled(Button)`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-`;
-
-const ComingSoonCard = styled(motion.div)`
-  background: white;
-  border-radius: 2rem;
-  padding: 3rem;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e5e7eb;
-  text-align: center;
-  max-width: 600px;
-  width: 100%;
-`;
-
-const IconWrapper = styled.div`
-  width: 5rem;
-  height: 5rem;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  border-radius: 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 2rem;
-  color: white;
-`;
-
-const Title = styled.h1`
-  font-size: 2.5rem;
-  font-weight: bold;
-  color: #1a1a1a;
-  margin-bottom: 1rem;
-`;
-
-const Subtitle = styled.p`
-  font-size: 1.25rem;
-  color: #6b7280;
-  margin-bottom: 2rem;
-  line-height: 1.6;
-`;
-
-const FeatureList = styled.div`
+const Lanes = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-  margin: 2rem 0;
-  text-align: left;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+
+  @media (max-width: 780px) {
+    grid-template-columns: 1fr;
+  }
 `;
 
-const FeatureItem = styled.div`
+const LaneCard = styled(Card)<{ $winner: boolean }>`
+  border-color: ${({ $winner, theme }) =>
+    $winner ? theme.colors.emerald : theme.colors.border};
+`;
+
+const MiniBars = styled.div`
+  height: 92px;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: #f8fafc;
-  border-radius: 0.75rem;
-  border: 1px solid #e2e8f0;
+  align-items: flex-end;
+  gap: 3px;
 `;
 
-const FeatureIcon = styled.div`
-  width: 2rem;
-  height: 2rem;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  border-radius: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  flex-shrink: 0;
+const MiniBar = styled.div<{ $h: number; $done: boolean }>`
+  flex: 1;
+  height: ${({ $h }) => Math.max(10, $h)}%;
+  border-radius: 3px 3px 0 0;
+  background-color: ${({ $done, theme }) =>
+    $done ? theme.colors.emerald : theme.colors.accent};
 `;
 
-const FeatureText = styled.span`
-  font-weight: 500;
-  color: #374151;
-`;
+const RACERS: { id: SortAlgorithmId; label: string }[] = [
+  { id: 'quick', label: 'Quick Sort' },
+  { id: 'merge', label: 'Merge Sort' },
+  { id: 'heap', label: 'Heap Sort' },
+  { id: 'insertion', label: 'Insertion Sort' },
+];
 
-const ComingSoonBadge = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: #f59e0b;
-  color: white;
-  padding: 0.75rem 1.5rem;
-  border-radius: 9999px;
-  font-weight: 600;
-  margin-bottom: 2rem;
-`;
+type InputShape = 'random' | 'nearly-sorted' | 'reversed';
 
-const ActionButtons = styled.div`
-  display: flex;
-  gap: 1rem;
-  justify-content: center;
-  margin-top: 2rem;
-`;
+function buildInput(shape: InputShape): number[] {
+  if (shape === 'reversed') {
+    return Array.from({ length: 18 }, (_, i) => 95 - i * 4);
+  }
+  if (shape === 'nearly-sorted') {
+    const arr = Array.from({ length: 18 }, (_, i) => 12 + i * 4);
+    [arr[3], arr[4]] = [arr[4], arr[3]];
+    [arr[11], arr[13]] = [arr[13], arr[11]];
+    return arr;
+  }
+  return Array.from({ length: 18 }, () => Math.floor(12 + Math.random() * 82));
+}
 
 export const SortingRaceGame: React.FC = () => {
   const navigate = useNavigate();
+  const { recordGameResult } = useProgress();
+
+  const [shape, setShape] = useState<InputShape>('random');
+  const [input, setInput] = useState<number[]>(() => buildInput('random'));
+  const [prediction, setPrediction] = useState<SortAlgorithmId>('quick');
+  const [tick, setTick] = useState(0);
+  const [racing, setRacing] = useState(false);
+
+  const traces = useMemo(
+    () =>
+      RACERS.map(r => ({
+        ...r,
+        trace: traceSort(input, r.id),
+      })),
+    [input]
+  );
+
+  const maxSteps = Math.max(...traces.map(t => t.trace.frames.length));
+  const finished = tick >= maxSteps - 1;
+
+  const winner = useMemo(() => {
+    return [...traces].sort(
+      (a, b) =>
+        a.trace.frames[a.trace.frames.length - 1].comparisons -
+        b.trace.frames[b.trace.frames.length - 1].comparisons
+    )[0];
+  }, [traces]);
+
+  useEffect(() => {
+    if (!racing) return;
+    const id = window.setInterval(() => {
+      setTick(prev => {
+        if (prev + 1 >= maxSteps - 1) {
+          setRacing(false);
+          const wonPred = winner.id === prediction;
+          recordGameResult(
+            'sortingRace',
+            p => ({
+              wins: (p?.wins ?? 0) + (wonPred ? 1 : 0),
+              races: (p?.races ?? 0) + 1,
+            }),
+            wonPred ? 50 : 20
+          );
+          return maxSteps - 1;
+        }
+        return prev + 1;
+      });
+    }, 55);
+    return () => window.clearInterval(id);
+  }, [racing, maxSteps, winner.id, prediction, recordGameResult]);
+
+  const resetRace = (nextShape = shape) => {
+    setRacing(false);
+    setTick(0);
+    setInput(buildInput(nextShape));
+  };
 
   return (
-    <Container>
-      <Header>
-        <BackButton variant="outline" onClick={() => navigate('/games')}>
-          <ArrowLeft size={16} />
-          Back to Games
-        </BackButton>
-      </Header>
-
-      <ComingSoonCard
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <ComingSoonBadge>
-          <Lock size={16} />
-          Coming Soon
-        </ComingSoonBadge>
-
-        <IconWrapper>
-          <Zap size={32} />
-        </IconWrapper>
-
-        <Title>🏁 Sorting Race</Title>
-        <Subtitle>
-          Race against time to sort arrays using different algorithms!
-          Compare performance and learn the strengths of each sorting method.
-        </Subtitle>
-
-        <FeatureList>
-          <FeatureItem>
-            <FeatureIcon>
-              <Zap size={12} />
-            </FeatureIcon>
-            <FeatureText>Multiple sorting algorithms</FeatureText>
-          </FeatureItem>
-          <FeatureItem>
-            <FeatureIcon>
-              <Trophy size={12} />
-            </FeatureIcon>
-            <FeatureText>Performance comparison</FeatureText>
-          </FeatureItem>
-          <FeatureItem>
-            <FeatureIcon>
-              <Code size={12} />
-            </FeatureIcon>
-            <FeatureText>Real-time visualization</FeatureText>
-          </FeatureItem>
-          <FeatureItem>
-            <FeatureIcon>
-              <Calendar size={12} />
-            </FeatureIcon>
-            <FeatureText>Timed challenges</FeatureText>
-          </FeatureItem>
-        </FeatureList>
-
-        <div style={{
-          background: '#fef3c7',
-          border: '1px solid #f59e0b',
-          borderRadius: '0.75rem',
-          padding: '1rem',
-          margin: '2rem 0',
-          color: '#92400e'
-        }}>
-          <strong>🚀 What to expect:</strong>
-          <ul style={{ margin: '0.5rem 0 0 1rem', textAlign: 'left' }}>
-            <li>Interactive bubble sort, quick sort, and merge sort</li>
-            <li>Real-time performance metrics and comparisons</li>
-            <li>Difficulty levels with different array sizes</li>
-            <li>Leaderboards and achievement system</li>
-          </ul>
+    <div style={{ maxWidth: '980px', margin: '0 auto' }}>
+      <PageHeader>
+        <div>
+          <Button $variant="ghost" $size="sm" onClick={() => navigate('/games')} style={{ marginBottom: '0.4rem' }}>
+            <ArrowLeft size={14} /> All Games
+          </Button>
+          <Eyebrow>Distribution-Aware Sorting Race</Eyebrow>
+          <PageTitle>Sorting Algorithm Race</PageTitle>
         </div>
+        {finished && (
+          <MonoTag $tone={winner.id === prediction ? 'emerald' : 'amber'}>
+            Fewest comparisons: {winner.label} (
+            {winner.id === prediction ? 'Prediction hit!' : 'Review input bias'})
+          </MonoTag>
+        )}
+      </PageHeader>
 
-        <ActionButtons>
-          <Button onClick={() => navigate('/games')}>
-            Explore Other Games
-          </Button>
+      <Card style={{ marginBottom: '1rem' }}>
+        <ControlsRow>
+          <label style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            Input Distribution:
+            <Select
+              value={shape}
+              onChange={e => {
+                const s = e.target.value as InputShape;
+                setShape(s);
+                resetRace(s);
+              }}
+              aria-label="Input distribution"
+            >
+              <option value="random">Random Permutation</option>
+              <option value="nearly-sorted">Nearly Sorted (Adaptive test)</option>
+              <option value="reversed">Strictly Reversed</option>
+            </Select>
+          </label>
+
+          <label style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            Predict Winner:
+            <Select
+              value={prediction}
+              onChange={e => setPrediction(e.target.value as SortAlgorithmId)}
+              disabled={racing}
+              aria-label="Predict winning algorithm"
+            >
+              {RACERS.map(r => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+
           <Button
-            variant="outline"
-            onClick={() => navigate('/data-structures')}
+            $size="sm"
+            onClick={() => {
+              setTick(0);
+              setRacing(true);
+            }}
+            disabled={racing}
           >
-            Learn Sorting First
+            <Play size={14} /> Start Race
           </Button>
-        </ActionButtons>
-      </ComingSoonCard>
-    </Container>
+
+          <Button $size="sm" $variant="secondary" onClick={() => resetRace(shape)}>
+            <RotateCcw size={14} /> New Input
+          </Button>
+        </ControlsRow>
+      </Card>
+
+      <Lanes>
+        {traces.map(r => {
+          const frameIdx = Math.min(tick, r.trace.frames.length - 1);
+          const frame = r.trace.frames[frameIdx];
+          const done = frameIdx >= r.trace.frames.length - 1;
+          return (
+            <LaneCard key={r.id} $winner={finished && winner.id === r.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong>{r.label}</strong>
+                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <MonoTag $tone="amber">comps: {frame.comparisons}</MonoTag>
+                  <MonoTag $tone={done ? 'emerald' : 'accent'}>
+                    {done ? 'DONE' : `step ${frameIdx + 1}/${r.trace.frames.length}`}
+                  </MonoTag>
+                </div>
+              </div>
+              <MiniBars>
+                {frame.values.map((v, i) => (
+                  <MiniBar key={i} $h={v} $done={done} />
+                ))}
+              </MiniBars>
+            </LaneCard>
+          );
+        })}
+      </Lanes>
+    </div>
   );
 };

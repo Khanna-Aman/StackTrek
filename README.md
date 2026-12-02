@@ -1,287 +1,67 @@
-# StackTrek: Interactive Data Structures Learning Platform
+<div align="center">
 
-**A modern web application designed to make learning data structures engaging through interactive visualizations and gamification.**
+# StackTrek
 
- **[Live Demo](https://stacktrek-app.netlify.app)** |  **[Documentation](docs/)** |  **[Quick Deploy Guide](docs/deployment_guide.md)**
+**A zero-backend, deterministic workbench for inspecting data structures, algorithms, AI retrieval primitives, and empirical complexity scaling.**
 
-**Portfolio Project**: This deployed platform demonstrates modern web development and educational-software design with React, TypeScript, D3.js, and Firebase.
+[![Live Demo](https://img.shields.io/badge/Live%20Workbench-Netlify-0E7490?style=for-the-badge)](https://stacktrek-app.netlify.app/)
+[![CI](https://img.shields.io/github/actions/workflow/status/Khanna-Aman/StackTrek/ci.yml?branch=master&label=CI&style=for-the-badge)](https://github.com/Khanna-Aman/StackTrek/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge)](./LICENSE)
 
-## Project Overview
+</div>
 
-**StackTrek** is an interactive learning platform that transforms traditional data-structures education through modern web technologies.
+---
 
-### Key Objectives
+## Live Workbench
 
-**Primary Goals:**
-1. Create engaging interactive visualizations for core computer science data structures
-2. Implement gamification elements to increase student motivation and retention
-3. Support responsive learning experiences across desktop, tablet, and mobile devices
-4. Demonstrate modern web-development and educational-software techniques
+**[stacktrek-app.netlify.app](https://stacktrek-app.netlify.app/)**
 
-**Technical Achievements:**
-- Interactive visualization framework using React and D3.js
-- Responsive design supporting desktop, tablet, and mobile devices
-- TypeScript implementation with linting and formatting tooling
+No sign-up, backend, or API keys required. Every visualization, Web-Worker coding challenge, and benchmark runs locally in your browser with state persisted in `localStorage` (plus JSON export/import).
 
-## Features and Implementation Status
+---
 
-### Fully Implemented Data Structures
+## Implemented Modules
 
-**Core Data Structures:**
-- **Arrays**: Complete implementation with dynamic operations, sorting algorithms, and complexity analysis
-- **Linked Lists**: Fully functional singly and doubly linked lists with pointer visualization
-- **Stacks**: Complete LIFO operations with real-time push/pop animations and use case examples
-- **Queues**: FIFO operations including priority queues and circular queue implementations
-- **Binary Trees**: Hierarchical structures with all traversal algorithms (inorder, preorder, postorder)
-- **Hash Tables**: Hash function visualization with collision resolution strategies
+| Track | Implemented Scope | Details |
+|---|---|---|
+| **Data Structures (`/structures`)** | **8 Interactive Workbenches** | Array, Linked List (singly/doubly), Stack, Circular Queue, Binary Search Tree, Hash Table (chaining & linear probing), Binary Heap (Min/Max), Weighted Graph (adjacency list + matrix). Synchronized with Step Scrubber (`Space`, `←/→`, `R`) & live pseudocode trace. |
+| **AI Retrieval & Ranking (`/retrieval`)** | **3 Search/RecSys Primitives** | **Top-K Min-Heap Streamer** (`O(N log K)` vs `O(N log N)` full sort comparison counter), **Weighted Trie Autocomplete**, and **BM25 Inverted Index** posting-list scorer. |
+| **Algorithms (`/algorithms`)** | **16 Traces Across 4 Tracks** | Sorting (Bubble, Insertion, Merge, Quick, Heap), Searching (Linear, Binary, Jump), Interactive Grid Pathfinding (BFS, DFS, Dijkstra, A*), and Dynamic Programming (Fibonacci, 0/1 Knapsack, LCS, Kadane). |
+| **Empirical Benchmark Lab (`/benchmarks`)** | **3 Live Scaling Suites** | Measures real wall-clock duration (ms) and exact comparison counts in-browser (`Top-K Heap vs Full Sort`, `Sorting Scaling`, `Lookup Latency`) with CSV export. |
+| **Sandboxed JS Challenges (`/challenges`)** | **10 Algorithmic Problems** | Runs user JavaScript inside an isolated Web Worker (`src/workers/sandbox.worker.ts`) with a `2000ms` timeout kill-switch and deep-equality test diffing. |
+| **Guided Tutorials & Code Atlas** | **8 Tracks × 4 Languages** | Interactive knowledge-check tutorials (`/tutorials`) + Python, TypeScript, C++, and Java implementations (`/code-examples`). |
+| **Playable Mini-Games (`/games`)** | **4 Interactive Games** | Tower of Hanoi (with recursive auto-solver), Hidden Array Binary Search, Distribution-Aware Sorting Race, and Interactive BST Builder. |
 
-**Educational Framework (Fully Operational):**
-- **Interactive Tutorials**: Step-by-step guided learning with immediate visual feedback
-- **Algorithm Visualizations**: Working animations for sorting and searching algorithms
-- **Complexity Analysis**: Real-time time and space complexity calculations and explanations
-- **Code Examples**: Multi-language code snippets with syntax highlighting
-- **Progress Tracking**: Comprehensive analytics showing learning progress and time spent
+---
 
-### Gamification Features (Implemented)
+## Tech Stack & Engineering Posture
 
-**Engagement Systems:**
-- **Experience Points**: Functional reward system for completed tutorials and challenges
-- **Achievement System**: 25+ working achievement badges for concept mastery
-- **Progress Tracking**: Visual progress indicators and learning streak counters
-- **Interactive Mini-Games** (Fully Functional):
-  - **Tower of Hanoi**: Complete implementation teaching recursive problem-solving
-  - **Dijkstra's Shortest Path**: Interactive pathfinding algorithm visualization
-  - **Sorting Algorithm Race**: Competitive sorting algorithm comparison tool
+- **Frontend:** React 18, TypeScript (`strict: true`), Vite 6, Styled Components (Obsidian Slate dark default + Warm Drafting Paper light mode), custom SVG diagrams, `⌘K` Command Palette.
+- **Execution & Testing:** Isolated Web Worker sandbox (`2000ms` timeout), Vitest + React Testing Library unit/engine/UI regression suite.
+- **Security & Governance:** Zero backend/secrets, CSP & HTTP hardening headers in [netlify.toml](./netlify.toml), [SECURITY.md](./SECURITY.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [Architecture Notes](./docs/architecture.md), and SHA-pinned GitHub Actions [CI](./.github/workflows/ci.yml).
 
-### Features in Development
+---
 
-**Advanced Data Structures** (Planned for future releases):
-- AVL Trees and Red-Black Trees
-- Graph algorithms (advanced pathfinding)
-- Segment Trees and Fenwick Trees
-- Trie data structures
+## Run Locally
 
-### Accessibility Status
-
-Accessibility work is in progress. The current application includes limited alternative text, focus styling, and reduced-motion handling; comprehensive keyboard and screen-reader support has not yet been implemented.
-
-## 🚀 Live Demo & Deployment
-
-**Live Application**: [https://stacktrek-app.netlify.app](https://stacktrek-app.netlify.app)
-
-**Deployment Platform**: Netlify (Free tier with automatic deployments)
-- **Build Time**: ~2-3 minutes
-- **Global CDN**: Fast loading worldwide
-- **HTTPS**: Automatic SSL certificate
-- **Custom Domain**: Optional upgrade available
-
-**Deploy Your Own Copy:**
-1. Fork this repository
-2. Connect to Netlify via GitHub
-3. Automatic deployment on every push
-4. See [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) for detailed instructions
-
-## Technical Documentation
-
-### Documentation
-- [**Complete Feature List**](docs/FEATURES_IMPLEMENTED.md) - Comprehensive list of all working features
-- [**D3.js Visualizations**](docs/D3_ENHANCED_FEATURES.md) - Advanced visualization implementation details
-- [**Deployment Guide**](docs/DEPLOYMENT_GUIDE.md) - Free deployment options and live demo setup
-
-### Firebase Integration
-- [**Firebase Setup**](firebase/firebase-setup.md) - Quick setup guide for backend services
-- [**Detailed Firebase Guide**](firebase/FIREBASE_ACADEMIC_SETUP.md) - Complete backend configuration
-
-## Technical Architecture
-
-### Frontend Stack
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Presentation Layer                       │
-├─────────────────────────────────────────────────────────────┤
-│  React 18 + TypeScript  │  Styled Components  │  Framer Motion │
-├─────────────────────────────────────────────────────────────┤
-│                    Application Layer                        │
-├─────────────────────────────────────────────────────────────┤
-│  Redux Toolkit     │  React Router      │  Custom Hooks     │
-├─────────────────────────────────────────────────────────────┤
-│                    Visualization Layer                      │
-├─────────────────────────────────────────────────────────────┤
-│  D3.js             │  Canvas API        │  WebGL (Future)   │
-├─────────────────────────────────────────────────────────────┤
-│                    Data & Services Layer                    │
-├─────────────────────────────────────────────────────────────┤
-│  Firebase          │  Local Storage     │  Analytics API    │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Technology Justification
-- **React 18**: Component-based architecture for modular educational content
-- **TypeScript**: Type safety for robust educational software development
-- **D3.js**: Powerful data visualization capabilities for complex animations
-- **Styled Components**: Theme-based styling for accessibility and customization
-- **Framer Motion**: Smooth animations that enhance learning without distraction
-- **Firebase**: Scalable backend for user management and learning analytics
-- **Vite**: Fast development and optimized production builds
-
-## 🛠️ Technology Stack
-
-### Frontend Technologies
-- **React 18+** with TypeScript for type-safe component development
-- **Vite** for fast development builds and optimized production bundles
-- **D3.js** for interactive data visualizations
-- **Styled Components** for component-scoped styling
-- **Framer Motion** for smooth animations and transitions
-- **Redux Toolkit** for predictable state management
-
-### Deployment & Infrastructure
-- **Netlify** for hosting and continuous deployment
-- **GitHub** for version control and collaboration
-- **Firebase** for backend services (optional)
-- **Vite** for optimized production builds
-
-### Development and Quality Tools
-- **ESLint** and **Prettier** for consistent code formatting and quality
-- **Jest** and **React Testing Library** are configured; automated test coverage has not yet been added
-- **Storybook** for isolated component development and documentation
-
-## Installation and Setup
-
-1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd gamify-data-structures
-```
-
-2. Install dependencies:
-```bash
-npm install
-```
-
-3. Copy environment variables:
-```bash
-cp .env.example .env
-```
-
-4. Start the development server:
-```bash
+git clone https://github.com/Khanna-Aman/StackTrek.git
+cd StackTrek
+npm ci
 npm run dev
 ```
 
-## Live Deployment
+### Verification Commands
 
-The application is ready for free deployment on multiple platforms. See [**Deployment Guide**](DEPLOYMENT_GUIDE.md) for detailed instructions.
-
-**Quick Deploy Options:**
-- **Netlify**: Automatic deployment from Git repository (recommended)
-- **Vercel**: One-click deployment with GitHub integration
-- **GitHub Pages**: Free hosting for static sites
-
-**Build for Production:**
 ```bash
-npm run build
-npm run preview  # Test production build locally
+npm run typecheck   # Strict tsc --noEmit
+npm run lint        # ESLint (--max-warnings 0)
+npm run test        # Vitest suite
+npm run build       # Production Vite bundle
 ```
 
-## 📋 Available Scripts
-
-**Development:**
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Test production build locally
-
-**Code Quality:**
-- `npm run lint` - Check code quality
-- `npm run test` - Run test suite
-- `npm run storybook` - Component documentation
-
-## Project Structure
-
-```
-src/
-├── components/          # Reusable UI components
-│   ├── common/         # Generic components (Button, Avatar, etc.)
-│   └── layout/         # Layout components (Header, Sidebar, etc.)
-├── pages/              # Page components
-├── hooks/              # Custom React hooks
-├── store/              # Redux store and slices
-├── styles/             # Theme and global styles
-├── types/              # TypeScript type definitions
-├── utils/              # Utility functions
-└── assets/             # Static assets
-```
-
-## Design System
-
-The application uses a comprehensive design system with:
-- Consistent color palette
-- Typography scale
-- Spacing system
-- Component variants
-- Responsive breakpoints
-
-## Current Implementation Status
-
-### Completed Features
-- Modern React 18 architecture with TypeScript for type safety
-- Responsive design supporting desktop, tablet, and mobile devices
-- Dark and light theme system with user preference persistence
-- Complete navigation and routing system
-- Comprehensive component library documented in Storybook
-- Redux Toolkit state management implementation
-- Error boundaries and loading states for robust user experience
-- **Interactive data structure visualizations with D3.js integration**
-- **Professional-grade animations and smooth transitions**
-- **Code editor with syntax highlighting for multiple languages**
-- **Complete tutorial system with step-by-step guidance**
-
-### Features in Development
-- Advanced gamification system with achievement tracking
-- User authentication and personalized learning profiles
-- Advanced graph algorithms and tree balancing visualizations
-
-## Contributing Guidelines
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/descriptive-name`
-3. Commit your changes following conventional commit format
-4. Push to the branch: `git push origin feature/descriptive-name`
-5. Open a Pull Request with detailed description
-
-## Development Standards
-
-**Code Quality:**
-- ESLint for code analysis and consistency
-- Prettier for automated code formatting
-- Husky for pre-commit quality checks
-- Conventional commit messages for clear project history
-
-## Known Considerations
-
-- Windows users may need to adjust PowerShell execution policy for npm scripts
-- Some advanced features are planned for future development phases
+---
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Live Demo Features
-
-### Interactive Data Structure Visualizations
-- **Array Operations**: Complete implementation with insert, delete, search operations and smooth D3.js transitions
-- **Linked List**: Node-based visualization with animated pointer updates and memory management concepts
-- **Stack**: Full LIFO operations with gradient effects and real-time visual feedback
-- **Queue**: Complete FIFO operations with color-coded indicators
-
-### Educational Framework
-- **D3.js Integration**: Professional-grade SVG animations with custom easing functions
-- **Code Editor**: Multi-language syntax highlighting with comprehensive language support
-- **Tutorial System**: Interactive guided learning with immediate visual feedback
-- **Responsive Design**: Optimized experience across all device types and screen sizes
-
-### Try the Live Demo
-Visit the deployed application to explore:
-1. Interactive visualizations for each implemented data structure
-2. Real-time operation feedback and visual animations
-3. Comprehensive complexity analysis and explanations
-4. Code examples in multiple programming languages
+MIT — see [LICENSE](./LICENSE).

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://stacktrek-app.netlify.app/</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/structures</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/retrieval</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/algorithms</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/benchmarks</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/tutorials</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/challenges</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/games</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/code-examples</loc></url>
+  <url><loc>https://stacktrek-app.netlify.app/about</loc></url>
+</urlset>
