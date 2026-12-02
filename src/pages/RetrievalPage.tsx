@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { Layers, Search, FileSearch, RefreshCw } from 'lucide-react';
+import { Layers, Search, FileSearch, RefreshCw, Sparkles } from 'lucide-react';
 import {
   PageHeader,
   Eyebrow,
@@ -14,82 +14,30 @@ import {
   StageBox,
   ControlsRow,
   Input,
+  Select,
   MonoTag,
 } from '@/components/workbench/WorkbenchStyles';
 import { Button } from '@/components/common/Button';
 import { PlaybackControls } from '@/components/workbench/PlaybackControls';
 import { PseudocodeTrace } from '@/components/workbench/PseudocodeTrace';
 import { TelemetryStrip } from '@/components/workbench/TelemetryStrip';
+import { HnswCanvas } from '@/components/visuals/HnswCanvas';
+import { TopKHeapTreeCanvas } from '@/components/visuals/TopKHeapTreeCanvas';
+import { TrieGraphCanvas } from '@/components/visuals/TrieGraphCanvas';
 import { useTracePlayback } from '@/hooks/useTracePlayback';
 import { useProgress } from '@/state/ProgressContext';
+import { buildDemoHnswGraph, traceHNSWSearch } from '@/engine/hnsw';
 import {
   ScoredCandidate,
   TrieTerm,
   CorpusDoc,
+  buildTrieVisualGraph,
   traceTopKMinHeap,
   traceTrieAutocomplete,
   traceInvertedIndex,
 } from '@/engine/retrieval';
 
-type RetrievalTab = 'top-k' | 'trie' | 'inverted-index';
-
-const StreamGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 0.45rem;
-`;
-
-const StreamCell = styled.div<{ $state: 'active' | 'inHeap' | 'pruned' | 'pending' }>`
-  padding: 0.45rem 0.55rem;
-  border-radius: 6px;
-  font-family: ${({ theme }) => theme.fonts.mono};
-  font-size: 0.76rem;
-  border: 1px solid
-    ${({ $state, theme }) => {
-      if ($state === 'active') return theme.colors.amber;
-      if ($state === 'inHeap') return theme.colors.emerald;
-      return theme.colors.border;
-    }};
-  background-color: ${({ $state, theme }) => {
-    if ($state === 'active') return theme.colors.amberSoft;
-    if ($state === 'inHeap') return theme.colors.emeraldSoft;
-    return theme.colors.surface;
-  }};
-  opacity: ${({ $state }) => ($state === 'pruned' ? 0.55 : 1)};
-  display: flex;
-  justify-content: space-between;
-`;
-
-const HeapNodesRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  justify-content: center;
-  margin-top: 0.85rem;
-`;
-
-const HeapNodeBox = styled.div<{ $isRoot: boolean }>`
-  min-width: 112px;
-  padding: 0.55rem 0.7rem;
-  border-radius: 8px;
-  border: 1.5px solid
-    ${({ $isRoot, theme }) => ($isRoot ? theme.colors.amber : theme.colors.accent)};
-  background-color: ${({ $isRoot, theme }) =>
-    $isRoot ? theme.colors.amberSoft : theme.colors.accentSoft};
-  font-family: ${({ theme }) => theme.fonts.mono};
-  text-align: center;
-
-  small {
-    display: block;
-    font-size: 0.68rem;
-    color: ${({ theme }) => theme.colors.textSecondary};
-  }
-  strong {
-    display: block;
-    font-size: 0.86rem;
-    color: ${({ theme }) => theme.colors.text};
-  }
-`;
+type RetrievalTab = 'hnsw' | 'top-k' | 'trie' | 'inverted-index';
 
 const ResultTable = styled.table`
   width: 100%;
@@ -130,10 +78,8 @@ const DEFAULT_CORPUS: TrieTerm[] = [
   { term: 'sparse retrieval', weight: 95 },
   { term: 'stack frame', weight: 65 },
   { term: 'shortest path', weight: 82 },
-  { term: 'sliding window', weight: 87 },
   { term: 'reranker pipeline', weight: 93 },
   { term: 'retrieval augmented', weight: 96 },
-  { term: 'recommendation heap', weight: 91 },
 ];
 
 const CORPUS_DOCS: CorpusDoc[] = [
@@ -154,8 +100,8 @@ const CORPUS_DOCS: CorpusDoc[] = [
   },
   {
     id: 'doc-4',
-    title: 'Graph Shortest Path & Dijkstra',
-    text: 'Priority queues relax weighted graph edges efficiently for routing and kNN graph search.',
+    title: 'HNSW Hierarchical Proximity Graphs',
+    text: 'Skip-list inspired multi-layer proximity graphs find approximate nearest neighbors in sublinear hops.',
   },
   {
     id: 'doc-5',
@@ -175,11 +121,23 @@ export const RetrievalPage: React.FC = () => {
   const { markRetrievalVisited } = useProgress();
 
   const activeTab: RetrievalTab =
-    module === 'trie' || module === 'inverted-index' ? module : 'top-k';
+    module === 'top-k' || module === 'trie' || module === 'inverted-index' ? module : 'hnsw';
 
   useEffect(() => {
     markRetrievalVisited(activeTab);
   }, [activeTab, markRetrievalVisited]);
+
+  // HNSW State
+  const hnswGraph = useMemo(() => buildDemoHnswGraph(), []);
+  const [hnswQuery, setHnswQuery] = useState({ x: 68, y: 31 });
+  const [hnswK, setHnswK] = useState(4);
+  const [efSearch, setEfSearch] = useState(8);
+  const [visibleLayer, setVisibleLayer] = useState<'all' | 0 | 1 | 2>('all');
+  const hnswTrace = useMemo(
+    () => traceHNSWSearch(hnswGraph, hnswQuery, hnswK, efSearch),
+    [hnswGraph, hnswQuery, hnswK, efSearch]
+  );
+  const hnswPlay = useTracePlayback(hnswTrace.frames, 650);
 
   // Top-K State
   const [candidates, setCandidates] = useState<ScoredCandidate[]>(DEFAULT_CANDIDATES);
@@ -190,6 +148,7 @@ export const RetrievalPage: React.FC = () => {
   // Trie State
   const [prefix, setPrefix] = useState('se');
   const trieTrace = useMemo(() => traceTrieAutocomplete(DEFAULT_CORPUS, prefix, 6), [prefix]);
+  const trieGraph = useMemo(() => buildTrieVisualGraph(DEFAULT_CORPUS, prefix), [prefix]);
   const triePlayback = useTracePlayback(trieTrace.frames, 550);
 
   // Inverted Index State
@@ -213,11 +172,11 @@ export const RetrievalPage: React.FC = () => {
     <div>
       <PageHeader>
         <div>
-          <Eyebrow>AI &amp; Search Systems Primitives</Eyebrow>
+          <Eyebrow>AI &amp; Search Systems Visualizers</Eyebrow>
           <PageTitle>Retrieval &amp; Ranking Workbench</PageTitle>
           <PageSub>
-            Inspect the classic data structures powering modern search engines, RAG pipelines, and
-            recommender ranking systems.
+            Explore vector ANN proximity graphs, Top-K Min-Heap trees, live Trie prefix walks, and
+            BM25 sparse retrieval.
           </PageSub>
         </div>
       </PageHeader>
@@ -226,12 +185,22 @@ export const RetrievalPage: React.FC = () => {
         <TabBtn
           type="button"
           role="tab"
+          aria-selected={activeTab === 'hnsw'}
+          $active={activeTab === 'hnsw'}
+          onClick={() => setTab('hnsw')}
+        >
+          <Sparkles size={15} />
+          HNSW Vector Search
+        </TabBtn>
+        <TabBtn
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'top-k'}
           $active={activeTab === 'top-k'}
           onClick={() => setTab('top-k')}
         >
           <Layers size={15} />
-          Top-K Min-Heap Streamer
+          Top-K Min-Heap Tree
         </TabBtn>
         <TabBtn
           type="button"
@@ -241,7 +210,7 @@ export const RetrievalPage: React.FC = () => {
           onClick={() => setTab('trie')}
         >
           <Search size={15} />
-          Weighted Trie Autocomplete
+          SVG Trie Autocomplete
         </TabBtn>
         <TabBtn
           type="button"
@@ -254,6 +223,105 @@ export const RetrievalPage: React.FC = () => {
           Inverted Index &amp; BM25
         </TabBtn>
       </TabRow>
+
+      {activeTab === 'hnsw' && (
+        <WorkbenchGrid>
+          <Card>
+            <ControlsRow>
+              <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                K:
+                <Input
+                  type="number"
+                  min={1}
+                  max={8}
+                  value={hnswK}
+                  onChange={e => setHnswK(Math.max(1, Math.min(8, Number(e.target.value) || 4)))}
+                  style={{ width: '58px' }}
+                  aria-label="HNSW Top K"
+                />
+              </label>
+              <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                efSearch:
+                <Input
+                  type="number"
+                  min={4}
+                  max={16}
+                  value={efSearch}
+                  onChange={e => setEfSearch(Math.max(4, Math.min(16, Number(e.target.value) || 8)))}
+                  style={{ width: '62px' }}
+                  aria-label="HNSW efSearch beam width"
+                />
+              </label>
+              <Select
+                aria-label="Filter HNSW layer visibility"
+                value={String(visibleLayer)}
+                style={{ maxWidth: '100%' }}
+                onChange={e => {
+                  const v = e.target.value;
+                  setVisibleLayer(v === 'all' ? 'all' : (Number(v) as 0 | 1 | 2));
+                }}
+              >
+                <option value="all">All Layers (L2 + L1 + L0)</option>
+                <option value="2">Layer 2 Express</option>
+                <option value="1">Layer 1 Mid-Range</option>
+                <option value="0">Layer 0 Base Graph</option>
+              </Select>
+              <MonoTag>Click canvas to drop Query Q</MonoTag>
+            </ControlsRow>
+
+            <HnswCanvas
+              graph={hnswGraph}
+              frame={hnswPlay.currentFrame}
+              query={hnswQuery}
+              visibleLayer={visibleLayer}
+              onQueryMove={setHnswQuery}
+            />
+
+            <PlaybackControls
+              stepIndex={hnswPlay.stepIndex}
+              totalSteps={hnswPlay.totalSteps}
+              isPlaying={hnswPlay.isPlaying}
+              speed={hnswPlay.speed}
+              onStepBack={hnswPlay.stepBack}
+              onTogglePlay={hnswPlay.togglePlay}
+              onStepForward={hnswPlay.stepForward}
+              onReset={hnswPlay.reset}
+              onScrub={hnswPlay.scrub}
+              onSpeedChange={hnswPlay.setSpeed}
+            />
+          </Card>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <TelemetryStrip
+              metrics={[
+                { label: 'Active Layer', value: `L${hnswPlay.currentFrame.layer}`, tone: 'accent' },
+                {
+                  label: 'Distance Evals',
+                  value: `${hnswPlay.currentFrame.distanceEvals}/${hnswTrace.bruteForceEvals}`,
+                  tone: 'amber',
+                },
+                {
+                  label: `Recall@${hnswK}`,
+                  value: `${Math.round(hnswTrace.recallAtK * 100)}%`,
+                  tone: 'emerald',
+                },
+                { label: 'Phase', value: hnswPlay.currentFrame.phase },
+              ]}
+            />
+            <PseudocodeTrace
+              title="HNSW Hierarchical Descent"
+              lines={hnswTrace.pseudocode}
+              activeLine={hnswPlay.currentFrame.codeLine}
+              explanation={hnswPlay.currentFrame.explanation}
+              variables={{
+                currNode: `#${hnswPlay.currentFrame.currentId}`,
+                query: `(${hnswQuery.x}, ${hnswQuery.y})`,
+                efSearch,
+              }}
+            />
+          </div>
+        </WorkbenchGrid>
+      )}
 
       {activeTab === 'top-k' && (
         <WorkbenchGrid>
@@ -280,55 +348,11 @@ export const RetrievalPage: React.FC = () => {
               </MonoTag>
             </ControlsRow>
 
-            <StageBox>
-              <div style={{ fontSize: '0.78rem', opacity: 0.78, marginBottom: '0.5rem' }}>
-                Incoming Scored Candidate Stream (N={candidates.length}):
-              </div>
-              <StreamGrid>
-                {candidates.map((cand, idx) => {
-                  const frame = topKPlayback.currentFrame;
-                  const inHeap = frame.heap.some(h => h.id === cand.id);
-                  const state =
-                    idx === frame.streamIndex
-                      ? 'active'
-                      : inHeap
-                        ? 'inHeap'
-                        : idx < frame.streamIndex
-                          ? 'pruned'
-                          : 'pending';
-                  return (
-                    <StreamCell key={cand.id} $state={state}>
-                      <span>{cand.label}</span>
-                      <strong>{cand.score.toFixed(2)}</strong>
-                    </StreamCell>
-                  );
-                })}
-              </StreamGrid>
-
-              <div
-                style={{
-                  fontSize: '0.78rem',
-                  opacity: 0.82,
-                  marginTop: '1.1rem',
-                  textAlign: 'center',
-                }}
-              >
-                Active Min-Heap (size ≤ {kValue}) — heap[0] is the eviction gate:
-              </div>
-              <HeapNodesRow>
-                {topKPlayback.currentFrame.heap.length === 0 ? (
-                  <MonoTag>Heap empty (step forward to stream)</MonoTag>
-                ) : (
-                  topKPlayback.currentFrame.heap.map((item, idx) => (
-                    <HeapNodeBox key={item.id} $isRoot={idx === 0}>
-                      <small>{idx === 0 ? 'heap[0] · MIN' : `heap[${idx}]`}</small>
-                      <strong>{item.label}</strong>
-                      <small>score {item.score.toFixed(2)}</small>
-                    </HeapNodeBox>
-                  ))
-                )}
-              </HeapNodesRow>
-            </StageBox>
+            <TopKHeapTreeCanvas
+              candidates={candidates}
+              frame={topKPlayback.currentFrame}
+              k={kValue}
+            />
 
             <PlaybackControls
               stepIndex={topKPlayback.stepIndex}
@@ -371,15 +395,6 @@ export const RetrievalPage: React.FC = () => {
                 minGate: topKPlayback.currentFrame.heap[0]?.score.toFixed(2) ?? 'none',
               }}
             />
-            <Card>
-              <strong style={{ fontSize: '0.88rem' }}>Production Ranking Note</strong>
-              <p style={{ fontSize: '0.82rem', opacity: 0.85 }}>
-                In recommender systems and RAG re-ranking, scoring 50,000 candidates to show the
-                top 10 never requires sorting all 50,000 items. A bounded Min-Heap prunes every
-                candidate below <code>heap[0]</code> in <code>O(1)</code> and keeps memory at{' '}
-                <code>O(K)</code>.
-              </p>
-            </Card>
           </div>
         </WorkbenchGrid>
       )}
@@ -396,7 +411,7 @@ export const RetrievalPage: React.FC = () => {
                   onChange={e => setPrefix(e.target.value)}
                   placeholder="Type e.g. se, re, s..."
                   aria-label="Autocomplete prefix"
-                  style={{ minWidth: '200px' }}
+                  style={{ minWidth: '180px' }}
                 />
               </label>
               <Button $variant="secondary" $size="sm" onClick={() => setPrefix('re')}>
@@ -407,49 +422,39 @@ export const RetrievalPage: React.FC = () => {
               </Button>
             </ControlsRow>
 
-            <StageBox>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '1rem' }}>
-                <MonoTag $tone="accent">root</MonoTag>
-                {triePlayback.currentFrame.prefixWalked.split('').map((ch, idx) => (
-                  <React.Fragment key={idx}>
-                    <span>→</span>
-                    <MonoTag $tone="emerald">&apos;{ch}&apos;</MonoTag>
-                  </React.Fragment>
-                ))}
-              </div>
+            <TrieGraphCanvas graph={trieGraph} />
 
-              <ResultTable>
-                <thead>
+            <ResultTable>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Indexed Completion</th>
+                  <th>Prior Weight</th>
+                </tr>
+              </thead>
+              <tbody>
+                {triePlayback.currentFrame.matchedTerms.length === 0 ? (
                   <tr>
-                    <th>Rank</th>
-                    <th>Indexed Completion</th>
-                    <th>Prior Weight</th>
+                    <td colSpan={3} style={{ opacity: 0.7 }}>
+                      No indexed terms match prefix &quot;{triePlayback.currentFrame.prefixWalked}&quot;.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {triePlayback.currentFrame.matchedTerms.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} style={{ opacity: 0.7 }}>
-                        No indexed terms match prefix &quot;{triePlayback.currentFrame.prefixWalked}&quot;.
+                ) : (
+                  triePlayback.currentFrame.matchedTerms.map((term, idx) => (
+                    <tr key={term.term}>
+                      <td>#{idx + 1}</td>
+                      <td>
+                        <strong style={{ color: '#22D3EE' }}>
+                          {term.term.slice(0, triePlayback.currentFrame.prefixWalked.length)}
+                        </strong>
+                        {term.term.slice(triePlayback.currentFrame.prefixWalked.length)}
                       </td>
+                      <td>{term.weight}</td>
                     </tr>
-                  ) : (
-                    triePlayback.currentFrame.matchedTerms.map((term, idx) => (
-                      <tr key={term.term}>
-                        <td>#{idx + 1}</td>
-                        <td>
-                          <strong style={{ color: '#22D3EE' }}>
-                            {term.term.slice(0, triePlayback.currentFrame.prefixWalked.length)}
-                          </strong>
-                          {term.term.slice(triePlayback.currentFrame.prefixWalked.length)}
-                        </td>
-                        <td>{term.weight}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </ResultTable>
-            </StageBox>
+                  ))
+                )}
+              </tbody>
+            </ResultTable>
 
             <PlaybackControls
               stepIndex={triePlayback.stepIndex}
@@ -509,9 +514,9 @@ export const RetrievalPage: React.FC = () => {
               <Button
                 $variant="secondary"
                 $size="sm"
-                onClick={() => setSearchQuery('sparse retrieval reranker')}
+                onClick={() => setSearchQuery('hnsw graph retrieval')}
               >
-                Query: Sparse Reranker
+                Query: HNSW Retrieval
               </Button>
             </ControlsRow>
 

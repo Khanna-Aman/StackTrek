@@ -8,8 +8,9 @@ StackTrek separates deterministic algorithmic state generation from interactive 
 src/
 ├── engine/               # Pure TypeScript deterministic trace & benchmark engines
 │   ├── structures.ts     # 8 DS trace builders (Array, LinkedList, Stack, Queue, BST, Hash, Heap, Graph)
-│   ├── retrieval.ts      # AI Retrieval & Ranking (Top-K Min-Heap, Weighted Trie, BM25 Inverted Index)
-│   ├── algorithms.ts     # Sorting (5), Searching (3), Grid Pathfinding (4), DP (4)
+│   ├── hnsw.ts           # 3-layer 2D HNSW vector graph search + exact Recall@K trace
+│   ├── retrieval.ts      # Top-K Min-Heap, SVG Trie Layout & Autocomplete, BM25 Inverted Index
+│   ├── algorithms.ts     # Sorting (5), Searching (3), Grid Pathfinding + Dual Race, DP (4)
 │   ├── benchmarks.ts     # In-browser wall-clock & comparison scaling suites
 │   └── challenges.ts     # 10 JS challenges + 2000ms timeout Web Worker orchestrator
 ├── workers/
@@ -20,6 +21,7 @@ src/
 ├── components/
 │   ├── common/           # Button, ErrorBoundary, LoadingSpinner
 │   ├── layout/           # TopBar, CommandPalette (Cmd/Ctrl+K), Footer, Layout
+│   ├── visuals/          # HnswCanvas, TopKHeapTreeCanvas, TrieGraphCanvas, RadialQueue, DualRace
 │   └── workbench/        # PlaybackControls, PseudocodeTrace, TelemetryStrip, CodeBlock
 ├── data/                 # Guided tutorials (8 tracks) & Multi-language Code Atlas (4 langs)
 └── pages/                # Route-split React pages + 4 playable mini-games

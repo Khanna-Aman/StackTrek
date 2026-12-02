@@ -6,37 +6,46 @@ import {
   Database,
   Sparkles,
   Activity,
-  Terminal,
   Cpu,
   Gauge,
   BookOpen,
   Gamepad2,
+  Terminal,
+  GitCompare,
+  Layers,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Card, Eyebrow, MonoTag } from '@/components/workbench/WorkbenchStyles';
+import { HnswCanvas } from '@/components/visuals/HnswCanvas';
+import { TopKHeapTreeCanvas } from '@/components/visuals/TopKHeapTreeCanvas';
+import { DualPathfindingStage } from '@/components/visuals/DualPathfindingStage';
+import { buildDemoHnswGraph, traceHNSWSearch } from '@/engine/hnsw';
 import { traceTopKMinHeap } from '@/engine/retrieval';
+import { traceDualGridRace } from '@/engine/algorithms';
 import { useProgress } from '@/state/ProgressContext';
+
+type ObservatoryTab = 'hnsw' | 'race' | 'topk';
 
 const HeroGrid = styled.section`
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 1.25rem;
   align-items: stretch;
   margin-bottom: 1.5rem;
 
-  @media (max-width: 960px) {
+  @media (max-width: 980px) {
     grid-template-columns: 1fr;
   }
 `;
 
 const HeroLeft = styled(Card)`
-  padding: 1.6rem;
+  padding: 1.5rem;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1.15rem;
 `;
 
 const HeroTitle = styled.h1`
-  font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+  font-size: clamp(1.75rem, 3vw, 2.45rem);
   line-height: 1.12;
   font-weight: 700;
 `;
@@ -47,20 +56,21 @@ const AccentSpan = styled.span`
 
 const HeroCopy = styled.p`
   color: ${({ theme }) => theme.colors.textSecondary};
-  font-size: 0.98rem;
-  max-width: 56ch;
+  font-size: 0.96rem;
+  max-width: 54ch;
+  margin-top: 0.5rem;
 `;
 
 const HeroActions = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.55rem;
 `;
 
 const SpecStrip = styled.div`
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.6rem;
   padding-top: 0.85rem;
   border-top: 1px solid ${({ theme }) => theme.colors.border};
 
@@ -76,86 +86,45 @@ const SpecCell = styled.div`
 
   strong {
     font-family: ${({ theme }) => theme.fonts.mono};
-    font-size: 1.15rem;
+    font-size: 1.1rem;
     color: ${({ theme }) => theme.colors.text};
   }
 
   span {
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     color: ${({ theme }) => theme.colors.textMuted};
   }
 `;
 
-const LiveMiniStage = styled(Card)`
-  padding: 1.2rem;
-  background-color: ${({ theme }) => theme.colors.surface};
+const ObservatoryCard = styled(Card)`
+  padding: 1.1rem;
+  justify-content: space-between;
 `;
 
-const StageTop = styled.div`
+const ObsTabRow = styled.div`
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+`;
+
+const ObsTabBtn = styled.button<{ $active: boolean }>`
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-`;
-
-const MiniCanvas = styled.div`
+  gap: 0.35rem;
+  padding: 0.36rem 0.7rem;
   border-radius: ${({ theme }) => theme.radii.md};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background-color: ${({ theme }) => theme.colors.bg};
-  padding: 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-`;
-
-const StreamBar = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.4rem;
-`;
-
-const CandidatePill = styled.div<{ $state: 'active' | 'kept' | 'past' | 'pending' }>`
-  padding: 0.35rem 0.45rem;
-  border-radius: 5px;
-  font-family: ${({ theme }) => theme.fonts.mono};
-  font-size: 0.72rem;
   border: 1px solid
-    ${({ $state, theme }) => {
-      if ($state === 'active') return theme.colors.amber;
-      if ($state === 'kept') return theme.colors.emerald;
-      return theme.colors.border;
-    }};
-  background-color: ${({ $state, theme }) => {
-    if ($state === 'active') return theme.colors.amberSoft;
-    if ($state === 'kept') return theme.colors.emeraldSoft;
-    return theme.colors.elevated;
-  }};
-  color: ${({ $state, theme }) =>
-    $state === 'past' ? theme.colors.textMuted : theme.colors.text};
-  display: flex;
-  justify-content: space-between;
-`;
-
-const HeapSlotRow = styled.div`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-`;
-
-const HeapSlot = styled.div`
-  padding: 0.5rem 0.6rem;
-  border-radius: 6px;
-  border: 1px solid ${({ theme }) => theme.colors.accent};
-  background-color: ${({ theme }) => theme.colors.accentSoft};
-  font-family: ${({ theme }) => theme.fonts.mono};
+    ${({ $active, theme }) => ($active ? theme.colors.accent : theme.colors.border)};
+  background-color: ${({ $active, theme }) =>
+    $active ? theme.colors.accentSoft : theme.colors.elevated};
+  color: ${({ $active, theme }) =>
+    $active ? theme.colors.accent : theme.colors.textSecondary};
   font-size: 0.78rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+  font-weight: 600;
+  cursor: pointer;
 
-  small {
-    color: ${({ theme }) => theme.colors.textSecondary};
-    font-size: 0.68rem;
+  &:hover {
+    color: ${({ theme }) => theme.colors.text};
   }
 `;
 
@@ -163,7 +132,7 @@ const TracksGrid = styled.section`
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.35rem;
 
   @media (max-width: 1080px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -195,173 +164,301 @@ const IconChip = styled.div`
   justify-content: center;
 `;
 
-const PracticeStrip = styled.section`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem;
-
-  @media (max-width: 820px) {
-    grid-template-columns: 1fr;
-  }
+const PracticeStrip = styled(Card)`
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
 `;
 
 const DEMO_CANDIDATES = [
-  { id: 'd1', label: 'doc_14', score: 0.412 },
-  { id: 'd2', label: 'doc_07', score: 0.874 },
-  { id: 'd3', label: 'doc_22', score: 0.635 },
-  { id: 'd4', label: 'doc_03', score: 0.951 },
-  { id: 'd5', label: 'doc_19', score: 0.508 },
-  { id: 'd6', label: 'doc_11', score: 0.918 },
-  { id: 'd7', label: 'doc_08', score: 0.722 },
-  { id: 'd8', label: 'doc_31', score: 0.889 },
+  { id: 'd1', label: 'doc_14', score: 0.41 },
+  { id: 'd2', label: 'doc_07', score: 0.87 },
+  { id: 'd3', label: 'doc_22', score: 0.64 },
+  { id: 'd4', label: 'doc_03', score: 0.95 },
+  { id: 'd5', label: 'doc_19', score: 0.51 },
+  { id: 'd6', label: 'doc_11', score: 0.92 },
+  { id: 'd7', label: 'doc_08', score: 0.72 },
+  { id: 'd8', label: 'doc_31', score: 0.89 },
 ];
+
+const RACE_ROWS = 7;
+const RACE_COLS = 10;
+const RACE_START = { r: 1, c: 1 };
+const RACE_GOAL = { r: 5, c: 8 };
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { progress, level } = useProgress();
 
-  const demoTrace = useMemo(() => traceTopKMinHeap(DEMO_CANDIDATES, 3), []);
-  const [frameIdx, setFrameIdx] = useState(0);
-  const [autoTick, setAutoTick] = useState(true);
+  const [obsTab, setObsTab] = useState<ObservatoryTab>('hnsw');
+  const [autoPlay, setAutoPlay] = useState(true);
+
+  // HNSW Observatory state
+  const hnswGraph = useMemo(() => buildDemoHnswGraph(), []);
+  const [hnswQuery, setHnswQuery] = useState({ x: 68, y: 31 });
+  const hnswTrace = useMemo(
+    () => traceHNSWSearch(hnswGraph, hnswQuery, 4, 8),
+    [hnswGraph, hnswQuery]
+  );
+  const [hnswStep, setHnswStep] = useState(0);
+
+  // Dual Race state
+  const [raceWalls, setRaceWalls] = useState<Set<string>>(
+    () => new Set(['1,4', '2,4', '3,4', '4,4', '5,4', '2,7', '3,7', '4,7'])
+  );
+  const raceTrace = useMemo(
+    () => traceDualGridRace(RACE_ROWS, RACE_COLS, raceWalls, {}, RACE_START, RACE_GOAL),
+    [raceWalls]
+  );
+  const raceMax = Math.max(raceTrace.dijkstra.frames.length, raceTrace.astar.frames.length);
+  const [raceStep, setRaceStep] = useState(0);
+
+  // Top-K Heap state
+  const topKTrace = useMemo(() => traceTopKMinHeap(DEMO_CANDIDATES, 3), []);
+  const [topKStep, setTopKStep] = useState(0);
 
   useEffect(() => {
-    if (!autoTick) return;
-    const id = window.setInterval(() => {
-      setFrameIdx(prev => (prev + 1) % demoTrace.frames.length);
-    }, 1150);
-    return () => window.clearInterval(id);
-  }, [autoTick, demoTrace.frames.length]);
+    setHnswStep(0);
+  }, [hnswQuery]);
 
-  const frame = demoTrace.frames[frameIdx];
+  useEffect(() => {
+    if (!autoPlay) return;
+    const interval = obsTab === 'race' ? 180 : 900;
+    const id = window.setInterval(() => {
+      if (obsTab === 'hnsw') {
+        setHnswStep(prev => (prev + 1) % hnswTrace.frames.length);
+      } else if (obsTab === 'race') {
+        setRaceStep(prev => (prev + 1) % Math.max(1, raceMax));
+      } else {
+        setTopKStep(prev => (prev + 1) % topKTrace.frames.length);
+      }
+    }, interval);
+    return () => window.clearInterval(id);
+  }, [autoPlay, obsTab, hnswTrace.frames.length, raceMax, topKTrace.frames.length]);
+
+  const toggleRaceWall = (r: number, c: number) => {
+    if ((r === RACE_START.r && c === RACE_START.c) || (r === RACE_GOAL.r && c === RACE_GOAL.c)) {
+      return;
+    }
+    const key = `${r},${c}`;
+    setRaceWalls(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    setRaceStep(0);
+  };
+
+  const hnswFrame = hnswTrace.frames[Math.min(hnswStep, hnswTrace.frames.length - 1)];
+  const topKFrame = topKTrace.frames[Math.min(topKStep, topKTrace.frames.length - 1)];
 
   return (
     <div>
       <HeroGrid>
         <HeroLeft>
           <div>
-            <Eyebrow>Precision Systems Workbench · Zero Backend</Eyebrow>
+            <Eyebrow>Visual Observatory · Data Structures &amp; AI Retrieval</Eyebrow>
             <HeroTitle>
-              Inspect <AccentSpan>Data Structures</AccentSpan>, Algorithms &amp; AI Retrieval
-              Mechanics.
+              See <AccentSpan>Vector Graphs</AccentSpan>, Pathfinding &amp; Data Structures Move.
             </HeroTitle>
             <HeroCopy>
-              Watch pointers mutate step by step, stream Top-K ranked candidates through a
-              Min-Heap, execute JS solutions inside an isolated Web Worker, and measure
-              real wall-clock scaling in your browser.
+              An interactive visual observatory built for intuition — click anywhere inside 2D HNSW
+              embeddings to trace multi-layer hops, race Dijkstra against A*, and step through live
+              SVG memory structures.
             </HeroCopy>
           </div>
 
           <HeroActions>
-            <Button onClick={() => navigate('/structures')}>
-              Open DS Workbench
-              <ArrowRight size={16} />
-            </Button>
-            <Button $variant="outline" onClick={() => navigate('/retrieval')}>
+            <Button onClick={() => navigate('/retrieval')}>
               <Sparkles size={15} />
-              AI Retrieval Lab
+              Open AI Retrieval Lab
+              <ArrowRight size={15} />
             </Button>
-            <Button $variant="secondary" onClick={() => navigate('/challenges')}>
-              <Terminal size={15} />
-              JS Worker Challenges
+            <Button $variant="outline" onClick={() => navigate('/structures')}>
+              <Database size={15} />
+              8 Data Structures
+            </Button>
+            <Button $variant="secondary" onClick={() => navigate('/algorithms/graph')}>
+              <Activity size={15} />
+              Algorithms &amp; Grids
             </Button>
           </HeroActions>
 
-          <SpecStrip aria-label="Implemented workbench modules">
+          <SpecStrip aria-label="Implemented visual modules">
             <SpecCell>
               <strong>8</strong>
-              <span>Core Data Structures</span>
+              <span>SVG Data Structures</span>
+            </SpecCell>
+            <SpecCell>
+              <strong>4</strong>
+              <span>AI Retrieval Labs</span>
+            </SpecCell>
+            <SpecCell>
+              <strong>16</strong>
+              <span>Algo &amp; Race Traces</span>
             </SpecCell>
             <SpecCell>
               <strong>3</strong>
-              <span>Retrieval &amp; Ranking Labs</span>
-            </SpecCell>
-            <SpecCell>
-              <strong>14</strong>
-              <span>Sorting, Graph &amp; DP Traces</span>
-            </SpecCell>
-            <SpecCell>
-              <strong>10 + 4</strong>
-              <span>Challenges &amp; Playable Games</span>
+              <span>Empirical Benchmarks</span>
             </SpecCell>
           </SpecStrip>
         </HeroLeft>
 
-        <LiveMiniStage aria-label="Live Top-K Min-Heap retrieval preview">
-          <StageTop>
+        <ObservatoryCard aria-label="Interactive visual observatory">
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <ObsTabRow role="tablist" aria-label="Observatory mode">
+              <ObsTabBtn
+                type="button"
+                role="tab"
+                aria-selected={obsTab === 'hnsw'}
+                $active={obsTab === 'hnsw'}
+                onClick={() => setObsTab('hnsw')}
+              >
+                <Sparkles size={13} />
+                HNSW Vector Search
+              </ObsTabBtn>
+              <ObsTabBtn
+                type="button"
+                role="tab"
+                aria-selected={obsTab === 'race'}
+                $active={obsTab === 'race'}
+                onClick={() => setObsTab('race')}
+              >
+                <GitCompare size={13} />
+                A* vs Dijkstra
+              </ObsTabBtn>
+              <ObsTabBtn
+                type="button"
+                role="tab"
+                aria-selected={obsTab === 'topk'}
+                $active={obsTab === 'topk'}
+                onClick={() => setObsTab('topk')}
+              >
+                <Layers size={13} />
+                Top-K Heap Tree
+              </ObsTabBtn>
+            </ObsTabRow>
+
+            {obsTab === 'hnsw' && (
+              <MonoTag $tone="emerald">
+                Evals: {hnswFrame.distanceEvals}/{hnswTrace.bruteForceEvals} · Recall@4{' '}
+                {Math.round(hnswTrace.recallAtK * 100)}%
+              </MonoTag>
+            )}
+            {obsTab === 'race' && (
+              <MonoTag $tone="emerald">
+                A* saved {raceTrace.expandedSavedPct}% node expansions
+              </MonoTag>
+            )}
+            {obsTab === 'topk' && (
+              <MonoTag $tone="emerald">
+                Heap comps: {topKFrame.heapComparisons} vs ~{topKFrame.fullSortComparisonsEstimate}
+              </MonoTag>
+            )}
+          </div>
+
+          {obsTab === 'hnsw' && (
             <div>
-              <Eyebrow>Live Preview · O(N log K)</Eyebrow>
-              <h2 style={{ fontSize: '1.02rem' }}>Top-3 Candidate Min-Heap Stream</h2>
+              <HnswCanvas
+                graph={hnswGraph}
+                frame={hnswFrame}
+                query={hnswQuery}
+                visibleLayer="all"
+                onQueryMove={pt => {
+                  setHnswQuery(pt);
+                  setAutoPlay(true);
+                }}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: '0.45rem',
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: '0.74rem',
+                  gap: '0.5rem',
+                }}
+              >
+                <span>Click canvas to relocate Query Q · {hnswFrame.explanation}</span>
+              </div>
             </div>
-            <MonoTag $tone="emerald">
-              Comps: {frame.heapComparisons} vs ~{frame.fullSortComparisonsEstimate} sort
-            </MonoTag>
-          </StageTop>
+          )}
 
-          <MiniCanvas>
-            <div style={{ fontSize: '0.76rem', color: 'inherit', opacity: 0.8 }}>
-              Candidate Score Stream (N=8, K=3):
+          {obsTab === 'race' && (
+            <div>
+              <DualPathfindingStage
+                rows={RACE_ROWS}
+                cols={RACE_COLS}
+                walls={raceWalls}
+                start={RACE_START}
+                goal={RACE_GOAL}
+                race={raceTrace}
+                stepIndex={raceStep}
+                onToggleWall={toggleRaceWall}
+              />
+              <div
+                style={{
+                  marginTop: '0.45rem',
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: '0.74rem',
+                  opacity: 0.85,
+                }}
+              >
+                Click any cell to toggle shared obstacle walls across both algorithms.
+              </div>
             </div>
-            <StreamBar>
-              {DEMO_CANDIDATES.map((cand, idx) => {
-                const inHeap = frame.heap.some(h => h.id === cand.id);
-                const state =
-                  idx === frame.streamIndex
-                    ? 'active'
-                    : inHeap
-                      ? 'kept'
-                      : idx < frame.streamIndex
-                        ? 'past'
-                        : 'pending';
-                return (
-                  <CandidatePill key={cand.id} $state={state}>
-                    <span>{cand.label}</span>
-                    <span>{cand.score.toFixed(2)}</span>
-                  </CandidatePill>
-                );
-              })}
-            </StreamBar>
+          )}
 
-            <div style={{ fontSize: '0.76rem', opacity: 0.85, marginTop: '0.2rem' }}>
-              Retained Min-Heap Slots (heap[0] = eviction threshold):
+          {obsTab === 'topk' && (
+            <div>
+              <TopKHeapTreeCanvas candidates={DEMO_CANDIDATES} frame={topKFrame} k={3} />
+              <div
+                style={{
+                  marginTop: '0.45rem',
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: '0.74rem',
+                  opacity: 0.85,
+                }}
+              >
+                {topKFrame.explanation}
+              </div>
             </div>
-            <HeapSlotRow>
-              {[0, 1, 2].map(slot => {
-                const item = frame.heap[slot];
-                return (
-                  <HeapSlot key={slot}>
-                    <small>{slot === 0 ? 'root · min' : `slot[${slot}]`}</small>
-                    <strong>{item ? `${item.label} (${item.score.toFixed(3)})` : '—'}</strong>
-                  </HeapSlot>
-                );
-              })}
-            </HeapSlotRow>
-
-            <div
-              style={{
-                fontFamily: 'JetBrains Mono, monospace',
-                fontSize: '0.76rem',
-                paddingTop: '0.35rem',
-                borderTop: '1px solid rgba(148,163,184,0.2)',
-              }}
-            >
-              {frame.explanation}
-            </div>
-          </MiniCanvas>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Button
-              $variant="ghost"
-              $size="sm"
-              onClick={() => setAutoTick(prev => !prev)}
-            >
-              {autoTick ? 'Pause preview' : 'Resume preview'}
+            <Button $variant="ghost" $size="sm" onClick={() => setAutoPlay(p => !p)}>
+              {autoPlay ? 'Pause loop' : 'Resume loop'}
             </Button>
-            <Button $variant="outline" $size="sm" onClick={() => navigate('/retrieval/top-k')}>
-              Inspect Full Top-K Lab
+            <Button
+              $variant="outline"
+              $size="sm"
+              onClick={() =>
+                navigate(
+                  obsTab === 'hnsw'
+                    ? '/retrieval/hnsw'
+                    : obsTab === 'race'
+                      ? '/algorithms/graph'
+                      : '/retrieval/top-k'
+                )
+              }
+            >
+              Inspect Full Controls
               <ArrowRight size={14} />
             </Button>
           </div>
-        </LiveMiniStage>
+        </ObservatoryCard>
       </HeroGrid>
 
       <TracksGrid aria-label="Core workbench tracks">
@@ -369,10 +466,10 @@ export const HomePage: React.FC = () => {
           <IconChip>
             <Database size={18} />
           </IconChip>
-          <h3 style={{ fontSize: '1.02rem' }}>Data Structures (8)</h3>
+          <h2 style={{ fontSize: '1.02rem' }}>Data Structures (8)</h2>
           <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            Arrays, Linked Lists, Stacks, Circular Queues, BSTs, Hash Tables, Binary Heaps, and
-            Weighted Graphs with step-level pseudocode sync.
+            Radial Circular Queue dial, SVG Linked List pointer arcs, Hash modulus funnel, BST,
+            Heap, and Graph matrix.
           </p>
           <MonoTag $tone="accent">/structures</MonoTag>
         </TrackCard>
@@ -381,10 +478,10 @@ export const HomePage: React.FC = () => {
           <IconChip>
             <Cpu size={18} />
           </IconChip>
-          <h3 style={{ fontSize: '1.02rem' }}>AI Retrieval &amp; Ranking</h3>
+          <h2 style={{ fontSize: '1.02rem' }}>AI Retrieval Lab (4)</h2>
           <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            Interactive Top-K Min-Heap selection, Weighted Trie autocomplete, and BM25 Inverted
-            Index scoring for search and RAG pipelines.
+            2D HNSW multi-layer ANN search, Top-K Min-Heap tree, keystroke SVG Trie, and BM25
+            Inverted Index.
           </p>
           <MonoTag $tone="emerald">/retrieval</MonoTag>
         </TrackCard>
@@ -393,10 +490,10 @@ export const HomePage: React.FC = () => {
           <IconChip>
             <Activity size={18} />
           </IconChip>
-          <h3 style={{ fontSize: '1.02rem' }}>Algorithms &amp; Pathfinding</h3>
+          <h2 style={{ fontSize: '1.02rem' }}>Algorithms &amp; Races (16)</h2>
           <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            5 Sorting algorithms, 3 Search algorithms, interactive BFS/DFS/Dijkstra/A* grid, and
-            4 Dynamic Programming table builders.
+            Side-by-side Dijkstra vs A* split-grid race, 5 sorting traces, 3 searches, and 4 DP
+            tables.
           </p>
           <MonoTag $tone="amber">/algorithms</MonoTag>
         </TrackCard>
@@ -405,80 +502,38 @@ export const HomePage: React.FC = () => {
           <IconChip>
             <Gauge size={18} />
           </IconChip>
-          <h3 style={{ fontSize: '1.02rem' }}>Empirical Benchmark Lab</h3>
+          <h2 style={{ fontSize: '1.02rem' }}>Benchmark Lab (3)</h2>
           <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            Run live timing &amp; comparison-count experiments in-browser across N=50 to N=10,000
-            and export CSV/JSON measurements.
+            Measure real CPU latency and comparison scaling curves up to N=10,000 with CSV export.
           </p>
           <MonoTag $tone="coral">/benchmarks</MonoTag>
         </TrackCard>
       </TracksGrid>
 
-      <PracticeStrip aria-label="Practice and progress tracks">
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <BookOpen size={17} />
-              <strong>8 Guided Tutorials &amp; Code Atlas</strong>
-            </div>
-            <MonoTag>{progress.completedTutorials.length}/8 done</MonoTag>
-          </div>
-          <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            Step-by-step concept checks plus idiomatic Python, TypeScript, C++, and Java
-            references.
-          </p>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <Button $size="sm" onClick={() => navigate('/tutorials')}>
-              Start Tutorials
-            </Button>
-            <Button $size="sm" $variant="outline" onClick={() => navigate('/code-examples')}>
-              Code Atlas
-            </Button>
-          </div>
-        </Card>
-
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Terminal size={17} />
-              <strong>10 Sandboxed JS Challenges</strong>
-            </div>
-            <MonoTag $tone="emerald">
-              {Object.keys(progress.solvedChallenges).length}/10 solved
-            </MonoTag>
-          </div>
-          <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            Write and run JavaScript solutions in an isolated Web Worker with a 2000ms loop
-            kill-switch.
-          </p>
-          <div>
-            <Button $size="sm" onClick={() => navigate('/challenges')}>
-              Open Challenge Runner
-            </Button>
-          </div>
-        </Card>
-
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Gamepad2 size={17} />
-              <strong>4 Playable Mini-Games</strong>
-            </div>
-            <MonoTag $tone="accent">L{level} · {progress.xp} XP</MonoTag>
-          </div>
-          <p style={{ fontSize: '0.84rem', opacity: 0.8 }}>
-            Tower of Hanoi, Binary Search Hidden Array, Multi-Algo Sorting Race, and Interactive
-            BST Builder.
-          </p>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <Button $size="sm" onClick={() => navigate('/games')}>
-              Play Mini-Games
-            </Button>
-            <Button $size="sm" $variant="outline" onClick={() => navigate('/progress')}>
-              Export Progress
-            </Button>
-          </div>
-        </Card>
+      <PracticeStrip aria-label="Practice tracks">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+          <strong style={{ fontSize: '0.96rem' }}>
+            Practice &amp; Reference Modules (L{level} · {progress.xp} XP)
+          </strong>
+          <span style={{ fontSize: '0.83rem', opacity: 0.8 }}>
+            8 guided tutorials, 4 playable mini-games, Python/TS/C++/Java code atlas, and 10
+            Web-Worker JS challenges.
+          </span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+          <Button $size="sm" $variant="secondary" onClick={() => navigate('/tutorials')}>
+            <BookOpen size={14} /> Tutorials
+          </Button>
+          <Button $size="sm" $variant="secondary" onClick={() => navigate('/games')}>
+            <Gamepad2 size={14} /> Mini-Games
+          </Button>
+          <Button $size="sm" $variant="secondary" onClick={() => navigate('/challenges')}>
+            <Terminal size={14} /> JS Worker
+          </Button>
+          <Button $size="sm" $variant="outline" onClick={() => navigate('/code-examples')}>
+            Code Atlas
+          </Button>
+        </div>
       </PracticeStrip>
     </div>
   );

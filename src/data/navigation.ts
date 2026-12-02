@@ -81,6 +81,14 @@ export const COMMAND_ITEMS: CommandItem[] = [
     keywords: ['graph', 'adjacency', 'vertices', 'edges'],
   },
   {
+    id: 'ret-hnsw',
+    title: 'HNSW Vector Graph Search',
+    subtitle: 'Interactive 2D multi-layer ANN hops vs brute-force scan',
+    category: 'AI Retrieval',
+    path: '/retrieval/hnsw',
+    keywords: ['hnsw', 'vector', 'ann', 'embedding', 'search', 'rag'],
+  },
+  {
     id: 'ret-topk',
     title: 'Top-K Min-Heap Candidate Retrieval',
     subtitle: 'O(N log K) streaming ranking vs O(N log N) full sort',
@@ -122,11 +130,11 @@ export const COMMAND_ITEMS: CommandItem[] = [
   },
   {
     id: 'alg-graph',
-    title: 'Graph Pathfinding & Traversal',
-    subtitle: 'BFS, DFS, Dijkstra & A* grid pathfinding',
+    title: 'Graph Pathfinding & Dijkstra vs A* Race',
+    subtitle: 'BFS, DFS, Dijkstra, A* & side-by-side split race',
     category: 'Algorithm',
     path: '/algorithms/graph',
-    keywords: ['bfs', 'dfs', 'dijkstra', 'a*', 'shortest path'],
+    keywords: ['bfs', 'dfs', 'dijkstra', 'a*', 'shortest path', 'race'],
   },
   {
     id: 'alg-dp',

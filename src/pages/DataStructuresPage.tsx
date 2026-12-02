@@ -31,6 +31,11 @@ import { Button } from '@/components/common/Button';
 import { PlaybackControls } from '@/components/workbench/PlaybackControls';
 import { PseudocodeTrace } from '@/components/workbench/PseudocodeTrace';
 import { TelemetryStrip } from '@/components/workbench/TelemetryStrip';
+import {
+  HashFunnelCanvas,
+  LinkedListSvgCanvas,
+  RadialQueueCanvas,
+} from '@/components/visuals/ClassicDSVisuals';
 import { useTracePlayback } from '@/hooks/useTracePlayback';
 import { useProgress } from '@/state/ProgressContext';
 import {
@@ -386,27 +391,13 @@ export const DataStructuresPage: React.FC = () => {
     }
 
     if (activeId === 'linked-list') {
-      const vals = frame.state as number[];
       return (
-        <CellRow>
-          {vals.length === 0 && <MonoTag>HEAD → null</MonoTag>}
-          {vals.map((v, idx) => {
-            const tone = frame.highlightIndices?.includes(idx)
-              ? 'highlight'
-              : frame.activeIndices?.includes(idx)
-                ? 'active'
-                : 'normal';
-            return (
-              <React.Fragment key={`${idx}-${v}`}>
-                <MemoryBox $tone={tone}>
-                  <small>{idx === 0 ? 'HEAD' : `node ${idx}`}</small>
-                  <strong>{v}</strong>
-                </MemoryBox>
-                <span>{idx < vals.length - 1 ? (doubly ? '⇄' : '→') : '→ null'}</span>
-              </React.Fragment>
-            );
-          })}
-        </CellRow>
+        <LinkedListSvgCanvas
+          values={frame.state as number[]}
+          doubly={doubly}
+          activeIndices={frame.activeIndices}
+          highlightIndices={frame.highlightIndices}
+        />
       );
     }
 
@@ -434,31 +425,12 @@ export const DataStructuresPage: React.FC = () => {
     }
 
     if (activeId === 'queue') {
-      const q = frame.state as QueueState;
       return (
-        <CellRow>
-          {q.items.map((item, idx) => {
-            const tone = frame.highlightIndices?.includes(idx)
-              ? 'highlight'
-              : frame.activeIndices?.includes(idx)
-                ? 'active'
-                : 'normal';
-            const tag =
-              idx === q.head && idx === q.tail
-                ? 'H/T'
-                : idx === q.head
-                  ? 'HEAD'
-                  : idx === q.tail
-                    ? 'TAIL'
-                    : `[${idx}]`;
-            return (
-              <MemoryBox key={idx} $tone={tone}>
-                <small>{tag}</small>
-                <strong>{item === null ? '·' : item}</strong>
-              </MemoryBox>
-            );
-          })}
-        </CellRow>
+        <RadialQueueCanvas
+          queue={frame.state as QueueState}
+          activeIndices={frame.activeIndices}
+          highlightIndices={frame.highlightIndices}
+        />
       );
     }
 
@@ -510,39 +482,13 @@ export const DataStructuresPage: React.FC = () => {
     }
 
     if (activeId === 'hash-table') {
-      const ht = frame.state as HashTableState;
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-          {ht.buckets.map((bucket, idx) => {
-            const isHL = frame.highlightIndices?.includes(idx);
-            const isAct = frame.activeIndices?.includes(idx);
-            return (
-              <div
-                key={idx}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
-              >
-                <MemoryBox
-                  $tone={isHL ? 'highlight' : isAct ? 'active' : 'normal'}
-                  style={{ minWidth: '52px', padding: '0.35rem 0.5rem' }}
-                >
-                  <small>b[{idx}]</small>
-                </MemoryBox>
-                <span>→</span>
-                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  {bucket.length === 0 || (bucket.length === 1 && bucket[0] === null) ? (
-                    <MonoTag>empty</MonoTag>
-                  ) : (
-                    bucket.map((val, j) => (
-                      <MonoTag key={j} $tone="accent">
-                        {val}
-                      </MonoTag>
-                    ))
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <HashFunnelCanvas
+          table={frame.state as HashTableState}
+          activeIndices={frame.activeIndices}
+          highlightIndices={frame.highlightIndices}
+          lastKey={typeof frame.vars?.key === 'number' ? frame.vars.key : inputValue}
+        />
       );
     }
 
