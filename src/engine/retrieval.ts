@@ -413,3 +413,167 @@ export function traceInvertedIndex(
     pseudocode,
   };
 }
+
+export interface TrieSvgNode {
+  id: string;
+  char: string;
+  prefix: string;
+  depth: number;
+  x: number;
+  y: number;
+  onActivePath: boolean;
+  isSubtreeMatch: boolean;
+  isTerminal: boolean;
+  weight: number | null;
+  word: string | null;
+}
+
+export interface TrieSvgEdge {
+  fromId: string;
+  toId: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  onActivePath: boolean;
+  isSubtreeMatch: boolean;
+}
+
+export interface TrieVisualGraph {
+  nodes: TrieSvgNode[];
+  edges: TrieSvgEdge[];
+  width: number;
+  height: number;
+}
+
+export function buildTrieVisualGraph(
+  corpus: TrieTerm[],
+  rawPrefix: string,
+  maxDepth = 7
+): TrieVisualGraph {
+  const prefix = rawPrefix.trim().toLowerCase();
+  interface VNode {
+    id: string;
+    char: string;
+    prefix: string;
+    depth: number;
+    children: Map<string, VNode>;
+    weight: number | null;
+    word: string | null;
+    leaves: number;
+    x: number;
+    y: number;
+  }
+
+  const root: VNode = {
+    id: 'root',
+    char: '∅',
+    prefix: '',
+    depth: 0,
+    children: new Map(),
+    weight: null,
+    word: null,
+    leaves: 1,
+    x: 0,
+    y: 0,
+  };
+
+  for (const entry of corpus.slice(0, 8)) {
+    const clean = entry.term.toLowerCase().slice(0, maxDepth);
+    let curr = root;
+    let acc = '';
+    for (const ch of clean) {
+      acc += ch;
+      if (!curr.children.has(ch)) {
+        curr.children.set(ch, {
+          id: acc,
+          char: ch,
+          prefix: acc,
+          depth: curr.depth + 1,
+          children: new Map(),
+          weight: null,
+          word: null,
+          leaves: 1,
+          x: 0,
+          y: 0,
+        });
+      }
+      curr = curr.children.get(ch)!;
+    }
+    curr.weight = entry.weight;
+    curr.word = entry.term;
+  }
+
+  const countLeaves = (node: VNode): number => {
+    if (node.children.size === 0) {
+      node.leaves = 1;
+      return 1;
+    }
+    let sum = 0;
+    for (const child of node.children.values()) sum += countLeaves(child);
+    node.leaves = sum;
+    return sum;
+  };
+  const totalLeaves = Math.max(1, countLeaves(root));
+
+  const width = 560;
+  const height = 270;
+  const padX = 28;
+  const padY = 26;
+  const usableW = width - padX * 2;
+  const levelGap = (height - padY * 2) / Math.max(1, maxDepth);
+
+  const nodes: TrieSvgNode[] = [];
+  const edges: TrieSvgEdge[] = [];
+
+  const assignLayout = (node: VNode, xStart: number, xEnd: number) => {
+    node.x = (xStart + xEnd) / 2;
+    node.y = padY + node.depth * levelGap;
+    const onActivePath =
+      node.prefix === '' || (prefix.length > 0 && prefix.startsWith(node.prefix));
+    const isSubtreeMatch =
+      prefix.length === 0 || node.prefix.startsWith(prefix) || prefix.startsWith(node.prefix);
+
+    nodes.push({
+      id: node.id,
+      char: node.char,
+      prefix: node.prefix,
+      depth: node.depth,
+      x: Number(node.x.toFixed(1)),
+      y: Number(node.y.toFixed(1)),
+      onActivePath,
+      isSubtreeMatch,
+      isTerminal: node.word !== null,
+      weight: node.weight,
+      word: node.word,
+    });
+
+    const sortedChildren = Array.from(node.children.values()).sort((a, b) =>
+      a.char.localeCompare(b.char)
+    );
+    let cursor = xStart;
+    for (const child of sortedChildren) {
+      const span = ((xEnd - xStart) * child.leaves) / Math.max(1, node.leaves);
+      assignLayout(child, cursor, cursor + span);
+      const childOnPath = prefix.length > 0 && prefix.startsWith(child.prefix);
+      const childSub =
+        prefix.length === 0 || child.prefix.startsWith(prefix) || prefix.startsWith(child.prefix);
+      edges.push({
+        fromId: node.id,
+        toId: child.id,
+        x1: Number(node.x.toFixed(1)),
+        y1: Number(node.y.toFixed(1)),
+        x2: Number(child.x.toFixed(1)),
+        y2: Number(child.y.toFixed(1)),
+        onActivePath: childOnPath,
+        isSubtreeMatch: childSub,
+      });
+      cursor += span;
+    }
+  };
+
+  assignLayout(root, padX, padX + usableW);
+  void totalLeaves;
+
+  return { nodes, edges, width, height };
+}

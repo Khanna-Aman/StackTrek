@@ -21,12 +21,14 @@ import { Button } from '@/components/common/Button';
 import { PlaybackControls } from '@/components/workbench/PlaybackControls';
 import { PseudocodeTrace } from '@/components/workbench/PseudocodeTrace';
 import { TelemetryStrip } from '@/components/workbench/TelemetryStrip';
+import { DualPathfindingStage } from '@/components/visuals/DualPathfindingStage';
 import { useTracePlayback } from '@/hooks/useTracePlayback';
 import {
   DPAlgoId,
   GridAlgoId,
   SearchAlgorithmId,
   SortAlgorithmId,
+  traceDualGridRace,
   traceFibonacciDP,
   traceGridSearch,
   traceKadaneDP,
@@ -205,15 +207,27 @@ export const AlgorithmsPage: React.FC = () => {
   const searchPlay = useTracePlayback(searchTrace.frames, 600);
 
   // Graph grid
-  const [gridAlgo, setGridAlgo] = useState<GridAlgoId>('astar');
+  const [gridMode, setGridMode] = useState<'race' | GridAlgoId>('race');
   const [walls, setWalls] = useState<Set<string>>(
     () => new Set(['1,5', '2,5', '3,5', '4,5', '5,5', '3,8', '4,8', '5,8', '6,8'])
   );
-  const gridTrace = useMemo(
-    () => traceGridSearch(GRID_ROWS, GRID_COLS, walls, {}, GRID_START, GRID_GOAL, gridAlgo),
-    [walls, gridAlgo]
+  const dualRace = useMemo(
+    () => traceDualGridRace(GRID_ROWS, GRID_COLS, walls, {}, GRID_START, GRID_GOAL),
+    [walls]
   );
+  const gridTrace = useMemo(
+    () =>
+      gridMode === 'race'
+        ? dualRace.astar
+        : traceGridSearch(GRID_ROWS, GRID_COLS, walls, {}, GRID_START, GRID_GOAL, gridMode),
+    [walls, gridMode, dualRace.astar]
+  );
+  const raceFrames = useMemo(() => {
+    const len = Math.max(dualRace.dijkstra.frames.length, dualRace.astar.frames.length);
+    return Array.from({ length: len }, (_, i) => i);
+  }, [dualRace.dijkstra.frames.length, dualRace.astar.frames.length]);
   const gridPlay = useTracePlayback(gridTrace.frames, 120);
+  const racePlay = useTracePlayback(raceFrames, 120);
 
   // Dynamic programming
   const [dpAlgo, setDpAlgo] = useState<DPAlgoId>('knapsack');
@@ -482,9 +496,10 @@ export const AlgorithmsPage: React.FC = () => {
             <ControlsRow>
               <Select
                 aria-label="Pathfinding algorithm"
-                value={gridAlgo}
-                onChange={e => setGridAlgo(e.target.value as GridAlgoId)}
+                value={gridMode}
+                onChange={e => setGridMode(e.target.value as 'race' | GridAlgoId)}
               >
+                <option value="race">Split Race: Dijkstra vs A*</option>
                 <option value="astar">A* (Manhattan Heuristic)</option>
                 <option value="dijkstra">Dijkstra Shortest Path</option>
                 <option value="bfs">Breadth-First Search (BFS)</option>
@@ -496,76 +511,129 @@ export const AlgorithmsPage: React.FC = () => {
               <MonoTag>Click grid cells to toggle walls</MonoTag>
             </ControlsRow>
 
-            <StageBox>
-              <GridBoard $cols={GRID_COLS} role="grid" aria-label="Interactive pathfinding grid">
-                {Array.from({ length: GRID_ROWS }, (_, r) =>
-                  Array.from({ length: GRID_COLS }, (_, c) => {
-                    const key = `${r},${c}`;
-                    const f = gridPlay.currentFrame;
-                    const role =
-                      r === GRID_START.r && c === GRID_START.c
-                        ? 'start'
-                        : r === GRID_GOAL.r && c === GRID_GOAL.c
-                          ? 'goal'
-                          : walls.has(key)
-                            ? 'wall'
-                            : f.path.includes(key)
-                              ? 'path'
-                              : f.current === key
-                                ? 'current'
-                                : f.frontier.includes(key)
-                                  ? 'frontier'
-                                  : f.visited.includes(key)
-                                    ? 'visited'
-                                    : 'empty';
-                    return (
-                      <GridCellBtn
-                        key={key}
-                        type="button"
-                        $role={role}
-                        onClick={() => toggleWall(r, c)}
-                        aria-label={`Grid cell row ${r} col ${c} ${role}`}
-                      >
-                        {role === 'start' ? 'S' : role === 'goal' ? 'G' : ''}
-                      </GridCellBtn>
-                    );
-                  })
-                )}
-              </GridBoard>
-            </StageBox>
+            {gridMode === 'race' ? (
+              <>
+                <DualPathfindingStage
+                  rows={GRID_ROWS}
+                  cols={GRID_COLS}
+                  walls={walls}
+                  start={GRID_START}
+                  goal={GRID_GOAL}
+                  race={dualRace}
+                  stepIndex={racePlay.stepIndex}
+                  onToggleWall={toggleWall}
+                />
+                <PlaybackControls
+                  stepIndex={racePlay.stepIndex}
+                  totalSteps={racePlay.totalSteps}
+                  isPlaying={racePlay.isPlaying}
+                  speed={racePlay.speed}
+                  onStepBack={racePlay.stepBack}
+                  onTogglePlay={racePlay.togglePlay}
+                  onStepForward={racePlay.stepForward}
+                  onReset={racePlay.reset}
+                  onScrub={racePlay.scrub}
+                  onSpeedChange={racePlay.setSpeed}
+                />
+              </>
+            ) : (
+              <>
+                <StageBox>
+                  <GridBoard $cols={GRID_COLS} role="grid" aria-label="Interactive pathfinding grid">
+                    {Array.from({ length: GRID_ROWS }, (_, r) =>
+                      Array.from({ length: GRID_COLS }, (_, c) => {
+                        const key = `${r},${c}`;
+                        const f = gridPlay.currentFrame;
+                        const role =
+                          r === GRID_START.r && c === GRID_START.c
+                            ? 'start'
+                            : r === GRID_GOAL.r && c === GRID_GOAL.c
+                              ? 'goal'
+                              : walls.has(key)
+                                ? 'wall'
+                                : f.path.includes(key)
+                                  ? 'path'
+                                  : f.current === key
+                                    ? 'current'
+                                    : f.frontier.includes(key)
+                                      ? 'frontier'
+                                      : f.visited.includes(key)
+                                        ? 'visited'
+                                        : 'empty';
+                        return (
+                          <GridCellBtn
+                            key={key}
+                            type="button"
+                            $role={role}
+                            onClick={() => toggleWall(r, c)}
+                            aria-label={`Grid cell row ${r} col ${c} ${role}`}
+                          >
+                            {role === 'start' ? 'S' : role === 'goal' ? 'G' : ''}
+                          </GridCellBtn>
+                        );
+                      })
+                    )}
+                  </GridBoard>
+                </StageBox>
 
-            <PlaybackControls
-              stepIndex={gridPlay.stepIndex}
-              totalSteps={gridPlay.totalSteps}
-              isPlaying={gridPlay.isPlaying}
-              speed={gridPlay.speed}
-              onStepBack={gridPlay.stepBack}
-              onTogglePlay={gridPlay.togglePlay}
-              onStepForward={gridPlay.stepForward}
-              onReset={gridPlay.reset}
-              onScrub={gridPlay.scrub}
-              onSpeedChange={gridPlay.setSpeed}
-            />
+                <PlaybackControls
+                  stepIndex={gridPlay.stepIndex}
+                  totalSteps={gridPlay.totalSteps}
+                  isPlaying={gridPlay.isPlaying}
+                  speed={gridPlay.speed}
+                  onStepBack={gridPlay.stepBack}
+                  onTogglePlay={gridPlay.togglePlay}
+                  onStepForward={gridPlay.stepForward}
+                  onReset={gridPlay.reset}
+                  onScrub={gridPlay.scrub}
+                  onSpeedChange={gridPlay.setSpeed}
+                />
+              </>
+            )}
           </Card>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <TelemetryStrip
-              metrics={[
-                { label: 'Expanded', value: gridPlay.currentFrame.visited.length, tone: 'accent' },
-                { label: 'Frontier', value: gridPlay.currentFrame.frontier.length, tone: 'amber' },
-                {
-                  label: 'Path Hops',
-                  value: gridTrace.found ? gridTrace.finalPath.length - 1 : 'Unreachable',
-                  tone: 'emerald',
-                },
-              ]}
-            />
-            <PseudocodeTrace
-              title={`${gridAlgo.toUpperCase()} GRID`}
-              lines={gridTrace.pseudocode}
-              activeLine={gridPlay.currentFrame.codeLine}
-              explanation={gridPlay.currentFrame.explanation}
-            />
+            {gridMode === 'race' ? (
+              <>
+                <TelemetryStrip
+                  metrics={[
+                    { label: 'Dijkstra Total', value: dualRace.dijkstraExpanded, tone: 'amber' },
+                    { label: 'A* Total', value: dualRace.astarExpanded, tone: 'emerald' },
+                    { label: 'A* Savings', value: `${dualRace.expandedSavedPct}%`, tone: 'accent' },
+                  ]}
+                />
+                <PseudocodeTrace
+                  title="DIJKSTRA VS A* RACE"
+                  lines={dualRace.astar.pseudocode}
+                  activeLine={
+                    dualRace.astar.frames[
+                      Math.min(racePlay.stepIndex, dualRace.astar.frames.length - 1)
+                    ]?.codeLine ?? 0
+                  }
+                  explanation={`Dijkstra ignores goal direction; A* prioritizes f = g + Manhattan(h), expanding ${dualRace.expandedSavedPct}% fewer nodes.`}
+                />
+              </>
+            ) : (
+              <>
+                <TelemetryStrip
+                  metrics={[
+                    { label: 'Expanded', value: gridPlay.currentFrame.visited.length, tone: 'accent' },
+                    { label: 'Frontier', value: gridPlay.currentFrame.frontier.length, tone: 'amber' },
+                    {
+                      label: 'Path Hops',
+                      value: gridTrace.found ? gridTrace.finalPath.length - 1 : 'Unreachable',
+                      tone: 'emerald',
+                    },
+                  ]}
+                />
+                <PseudocodeTrace
+                  title={`${gridMode.toUpperCase()} GRID`}
+                  lines={gridTrace.pseudocode}
+                  activeLine={gridPlay.currentFrame.codeLine}
+                  explanation={gridPlay.currentFrame.explanation}
+                />
+              </>
+            )}
           </div>
         </WorkbenchGrid>
       )}

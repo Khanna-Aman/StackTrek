@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SortAlgorithmId,
+  traceDualGridRace,
   traceFibonacciDP,
   traceGridSearch,
   traceKadaneDP,
@@ -57,5 +58,14 @@ describe('Algorithm Trace Engines', () => {
     ).toBe(45);
     expect(traceLcsDP('ABCDGH', 'AEDFHR').answer).toBe('3 ("ADH")');
     expect(traceKadaneDP([-2, 1, -3, 4, -1, 2, 1, -5, 4]).answer).toBe(6);
+  });
+
+  it('Dual Grid Race shows A* expands strictly fewer or equal cells than Dijkstra', () => {
+    const walls = new Set(['1,4', '2,4', '3,4', '4,4']);
+    const race = traceDualGridRace(7, 10, walls, {}, { r: 1, c: 1 }, { r: 5, c: 8 });
+    expect(race.dijkstra.found).toBe(true);
+    expect(race.astar.found).toBe(true);
+    expect(race.astar.finalPath.length).toBe(race.dijkstra.finalPath.length);
+    expect(race.astarExpanded).toBeLessThanOrEqual(race.dijkstraExpanded);
   });
 });

@@ -22,9 +22,14 @@ describe('StackTrek v2 UI & Regression Checks', () => {
     localStorage.clear();
   });
 
-  it('renders HomePage cleanly with real counts and zero Coming Soon or fake stats', async () => {
+  it('renders HomePage Observatory Hero cleanly with HNSW, Race & Top-K tabs and zero Coming Soon', async () => {
     renderAt('/');
-    expect(await screen.findByText(/Core Data Structures/i)).toBeInTheDocument();
+    expect(await screen.findByText(/See/i)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /HNSW Vector Search/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /A\* vs Dijkstra/i }));
+    expect(await screen.findByText(/Dijkstra \(Uninformed g\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Top-K Heap Tree/i }));
+    expect(await screen.findByLabelText(/Top-K Min-Heap tree/i)).toBeInTheDocument();
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/10K\+/i)).not.toBeInTheDocument();
   });

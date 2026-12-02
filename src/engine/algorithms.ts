@@ -1012,3 +1012,38 @@ export function traceKadaneDP(nums: number[]): DPTraceResult {
     answer: best,
   };
 }
+
+export interface DualGridRaceResult {
+  dijkstra: GridTraceResult;
+  astar: GridTraceResult;
+  dijkstraExpanded: number;
+  astarExpanded: number;
+  expandedSavedPct: number;
+}
+
+export function traceDualGridRace(
+  rows: number,
+  cols: number,
+  walls: Set<string>,
+  weights: Record<string, number>,
+  start: GridPoint,
+  goal: GridPoint
+): DualGridRaceResult {
+  const dijkstra = traceGridSearch(rows, cols, walls, weights, start, goal, 'dijkstra');
+  const astar = traceGridSearch(rows, cols, walls, weights, start, goal, 'astar');
+  const dLast = dijkstra.frames[dijkstra.frames.length - 1];
+  const aLast = astar.frames[astar.frames.length - 1];
+  const dijkstraExpanded = dLast ? dLast.visited.length : 0;
+  const astarExpanded = aLast ? aLast.visited.length : 0;
+  const expandedSavedPct =
+    dijkstraExpanded > 0
+      ? Math.max(0, Math.round(((dijkstraExpanded - astarExpanded) / dijkstraExpanded) * 100))
+      : 0;
+  return {
+    dijkstra,
+    astar,
+    dijkstraExpanded,
+    astarExpanded,
+    expandedSavedPct,
+  };
+}

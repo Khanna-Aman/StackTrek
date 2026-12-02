@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildTrieVisualGraph,
   traceInvertedIndex,
   traceTopKMinHeap,
   traceTrieAutocomplete,
@@ -43,5 +44,18 @@ describe('AI Retrieval & Ranking Primitives', () => {
     expect(res.results[0].docId).toBe('d3');
     expect(res.results[0].matchedTerms).toEqual(['bm25', 'min', 'heap']);
     expect(res.results.length).toBe(3);
+  });
+
+  it('builds a coherent SVG Trie layout with active prefix edges highlighted', () => {
+    const corpus = [
+      { term: 'semantic', weight: 95 },
+      { term: 'segment', weight: 75 },
+      { term: 'stack', weight: 65 },
+    ];
+    const layout = buildTrieVisualGraph(corpus, 'se');
+    expect(layout.nodes.length).toBeGreaterThan(5);
+    expect(layout.edges.some(e => e.onActivePath)).toBe(true);
+    expect(layout.nodes.some(n => n.prefix === 'se' && n.onActivePath)).toBe(true);
+    expect(layout.nodes.some(n => n.prefix === 'st' && !n.isSubtreeMatch)).toBe(true);
   });
 });
