@@ -70,7 +70,21 @@ describe('StackTrek v2 UI & Regression Checks', () => {
 
   it('isolates trace keyboard shortcuts strictly to the active Retrieval tab', async () => {
     renderAt('/retrieval/hnsw');
-    expect(await screen.findByLabelText(/Interactive 2D HNSW vector graph/i)).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText(/Interactive 2\.5D Isometric Stacked HNSW vector graph/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('L2 EXPRESS')).toBeInTheDocument();
+    expect(screen.getByText('L1 MID')).toBeInTheDocument();
+    expect(screen.getByText('L0 BASE')).toBeInTheDocument();
+
+    // Toggle to 2D Flat and back cleanly
+    const modeBtn = screen.getByRole('button', { name: /2\.5D Stack/i });
+    fireEvent.click(modeBtn);
+    expect(screen.getByLabelText(/Interactive 2D HNSW vector graph/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /2D Flat/i }));
+    expect(
+      screen.getByLabelText(/Interactive 2\.5D Isometric Stacked HNSW vector graph/i)
+    ).toBeInTheDocument();
 
     // Pressing ArrowRight on HNSW should advance only HNSW frame without advancing hidden tabs
     const scrubBefore = screen.getByLabelText(/Trace step scrubber/i) as HTMLInputElement;

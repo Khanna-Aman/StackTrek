@@ -1,7 +1,7 @@
 {
   "name": "stacktrek",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Visual observatory & precision workbench for 2D HNSW vector search, A* vs Dijkstra races, Top-K Min-Heap retrieval, interactive SVG data structures, and sandboxed JS challenges.",
   "type": "module",
   "scripts": {

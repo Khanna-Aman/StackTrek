@@ -142,6 +142,7 @@ export const RetrievalPage: React.FC = () => {
   const [hnswK, setHnswK] = useState(4);
   const [efSearch, setEfSearch] = useState(8);
   const [visibleLayer, setVisibleLayer] = useState<'all' | 0 | 1 | 2>('all');
+  const [hnswView, setHnswView] = useState<'stack' | 'flat'>('stack');
   const hnswTrace = useMemo(
     () => traceHNSWSearch(hnswGraph, hnswQuery, hnswK, efSearch),
     [hnswGraph, hnswQuery, hnswK, efSearch]
@@ -275,7 +276,14 @@ export const RetrievalPage: React.FC = () => {
                 <option value="1">Layer 1 Mid-Range</option>
                 <option value="0">Layer 0 Base Graph</option>
               </Select>
-              <MonoTag>Click canvas to drop Query Q</MonoTag>
+              <Button
+                $variant={hnswView === 'stack' ? 'secondary' : 'outline'}
+                $size="sm"
+                onClick={() => setHnswView(v => (v === 'stack' ? 'flat' : 'stack'))}
+              >
+                {hnswView === 'stack' ? '2.5D Stack' : '2D Flat'}
+              </Button>
+              <MonoTag>Click any plane to drop Query Q</MonoTag>
             </ControlsRow>
 
             <HnswCanvas
@@ -283,6 +291,7 @@ export const RetrievalPage: React.FC = () => {
               frame={hnswPlay.currentFrame}
               query={hnswQuery}
               visibleLayer={visibleLayer}
+              viewMode={hnswView}
               onQueryMove={pt => {
                 setHnswQuery(pt);
                 hnswPlay.triggerAutoPlay();
